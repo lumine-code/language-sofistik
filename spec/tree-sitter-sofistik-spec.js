@@ -80,7 +80,7 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     await lumine.packages.activatePackage("language-sofistik");
   });
 
-  it("highlights 2026.8 COMPOSITE and 2027 SLAB records in the same file", async () => {
+  it("highlights 2026 COMPOSITE and 2027 SLAB records in the same file", async () => {
     await setUp(
       "+PROG COMPOSITE\nMLAW MODE AUTO\nRREF LCR 2\nEND\n" +
         "+PROG SLAB\nTASK TYPE DEFL\nSTIF TYPE SEFF\nEND\n",
