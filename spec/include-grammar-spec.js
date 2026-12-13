@@ -75,6 +75,14 @@ describe("SOFiPLUS include grammars", () => {
     });
   }
 
+  it("recognizes the 2027 SPTL command alongside SPT in msh.include", async () => {
+    const editor = await setUp("msh.include", "SPT NO 1 X 0 Y 0\nSPTL NO 2 AREA 1\n");
+    const commands = rootNode(editor).descendantsOfType("command_name");
+    expect(commands.map((node) => node.text)).toEqual(["SPT", "SPTL"]);
+    expect(scopesAt(editor, "SPTL")).toContain("keyword.control.sofistik");
+    expect(scopesAt(editor, "AREA")).toContain("entity.name.function.sofistik");
+  });
+
   it("keeps records from another module unhighlighted", async () => {
     const editor = await setUp("aqa.include", "CONC NO 1\nSPTP TYPE P X 0\n");
     expect(scopesAt(editor, "CONC")).toContain("keyword.control.sofistik");

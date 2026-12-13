@@ -80,6 +80,20 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     await lumine.packages.activatePackage("language-sofistik");
   });
 
+  it("highlights 2026.8 COMPOSITE and 2027 SLAB records in the same file", async () => {
+    await setUp(
+      "+PROG COMPOSITE\nMLAW MODE AUTO\nRREF LCR 2\nEND\n" +
+        "+PROG SLAB\nTASK TYPE DEFL\nSTIF TYPE SEFF\nEND\n",
+    );
+    await expectNoSyntaxError();
+    expect(scopeFor("SLAB")).toContain("support.class.sofistik");
+    for (const command of ["MLAW", "RREF", "TASK", "STIF"])
+      expect(scopeFor(command)).toContain("keyword.control.sofistik");
+    for (const item of ["MODE", "LCR", "TYPE"])
+      expect(scopeFor(item)).toContain("entity.name.function.sofistik");
+    expect(scopeFor("DEFL")).not.toContain("keyword.control.sofistik");
+  });
+
   it("highlights continuation markers on every line of a module-free include fragment", async () => {
     const source = "del#n2s ; sto#n2s 0 $$\n0 $$\n0 $$\n0 $$\n";
     await setUp(source);

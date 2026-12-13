@@ -18,7 +18,7 @@ Variable statements such as `STO#value 1` and `LET #value 2` end the active tabl
 - **Include context**: selects the SOFiPLUS module vocabulary from the include filename without requiring a PROG header.
 - **Structure**: provides folding and outline symbols for programs, commands and control blocks.
 - **Output file support**: the central `language-log` package provides the grammar for `.erg`, `.lst`, `.prt` and `.urs` files.
-- **Language coverage**: recognizes English and German CADINP vocabulary from supported SOFiSTiK releases.
+- **Language coverage**: recognizes English and German CADINP vocabulary through SOFiSTiK 2027, including SLAB and the COMPOSITE additions from 2026.8.
 - **Snippets**: `prog` snippet scaffolds a PROG block with HEAD and END.
 
 ![SOFiSTiK syntax highlighting at the default editor font size.](.github/demo.png)

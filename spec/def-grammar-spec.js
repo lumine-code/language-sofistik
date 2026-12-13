@@ -108,12 +108,10 @@ describe("SOFiSTiK DEF grammar", () => {
   });
 
   it("offers the PROG snippet only in CADINP grammars", async () => {
-    const { mainModule: snippets } = await lumine.packages.activatePackage("snippets");
-    await conditionPromise(
-      () => snippets.provideSnippets().bundledSnippetsLoaded(),
-      "package snippets to load",
-      3000,
-    );
+    // From this package's working directory, "snippets" is also an asset path.
+    const { path: packagePath } = lumine.packages.getAvailablePackage("snippets");
+    const { mainModule: snippets } = await lumine.packages.activatePackage(packagePath);
+    await snippets.waitForSnippetsLoaded();
     await setUp("");
 
     for (const scope of [

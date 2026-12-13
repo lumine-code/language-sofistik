@@ -9,7 +9,7 @@
     "start": "$ "
   },
   "treeSitter": {
-    "parserSource": "github:lumine-code/tree-sitter-sofistik#ccf88a37fbcbf2e440c13a8144e16e9625707be5",
+    "parserSource": "github:lumine-code/tree-sitter-sofistik#17eb085997597e06f41a590b125ddd756f0421cb",
     "wasmBuildTool": "tree-sitter-cli#v0.27.2",
     "grammar": "sofistik.wasm",
     "highlightsQuery": "sofistik-highlights.scm",
