@@ -8,7 +8,7 @@
     "start": "$ "
   },
   "treeSitter": {
-    "parserSource": "github:lumine-code/tree-sitter-sofistik/include/tendon#0f7be2c2fcb70137445f32e0ac43a208b29f066b",
+    "parserSource": "github:lumine-code/tree-sitter-sofistik/include/tendon#0434de743cc9bff4635c8128e197f7fea3668e62",
     "wasmBuildTool": "tree-sitter-cli#v0.27.3",
     "grammar": "sofistik-tendon.wasm",
     "highlightsQuery": "sofistik-highlights.scm",

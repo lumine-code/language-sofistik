@@ -1064,6 +1064,21 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     expect(scopeFor(" = ", 1)).not.toContain("keyword.operator.sofistik");
   });
 
+  it("highlights the closing parenthesis of a nested DEFINE substitution", async () => {
+    const variable = "$(k_A_$(crck))";
+    const line = `#define asetxt1 = grp2 'PP' quex ${variable}`;
+    await setUp(line.slice(0, -1));
+    editor.getBuffer().insert([0, line.length - 1], ")");
+    await expectNoSyntaxError();
+
+    expect(scopeFor(variable, variable.length - 1)).toContain("variable.other.sofistik");
+    expect(
+      rootNode()
+        .descendantsOfType("dollar_variable")
+        .map((node) => node.text),
+    ).toEqual([variable]);
+  });
+
   it("highlights variables in DEFINE bodies before the first program", async () => {
     await setUp(
       "#define ella-lanes\n" +
