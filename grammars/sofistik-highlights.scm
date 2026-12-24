@@ -49,7 +49,8 @@
 (preprocessor_directive
   argument: (_) @string.other.sofistik)
 
-(dollar_variable) @variable.other.sofistik
+[(dollar_variable)
+ (formatted_value)] @variable.other.sofistik
 (hash_variable
   name: (hash_variable_name) @variable.other.sofistik)
 (at_reference) @variable.other.sofistik

@@ -766,7 +766,7 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     expect(scopeFor("$ generated input", 1)).toContain("comment.line.sofistik");
   });
 
-  it("highlights dollar variables but not hash syntax inside strings", async () => {
+  it("highlights dollar variables but leaves bare hash names literal inside strings", async () => {
     await setUp(
       "+PROG ASE\n" +
         'CTRL ASE TEXT "$(asetxt1)"\n' +
@@ -782,6 +782,28 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     expect(scopeFor("'$(asetxt2)'", 0)).toContain("string.single.sofistik");
     expect(scopeFor('"#plain"', 1)).toContain("string.double.sofistik");
     expect(scopeFor('"#plain"', 1)).not.toContain("variable.other.sofistik");
+  });
+
+  it("highlights the whole formatted value as a variable inside a quoted label", async () => {
+    await setUp(
+      "+PROG SOFIMSHA\nrset 'C#(#i+1)'\n" + 'HEAD "A#(R1,9.1)#(SQR(#a(#i+2)*1.5E-3), 8.3)B"\nEND\n',
+    );
+    await expectNoSyntaxError();
+    const values = rootNode().descendantsOfType("formatted_value");
+    expect(values.map((node) => node.text)).toEqual([
+      "#(#i+1)",
+      "#(R1,9.1)",
+      "#(SQR(#a(#i+2)*1.5E-3), 8.3)",
+    ]);
+    for (const value of values) {
+      for (let offset = 0; offset < value.text.length; offset++) {
+        expect(scopeForNode(value, offset)).toContain("variable.other.sofistik");
+      }
+    }
+    expect(scopeFor("'C", 1)).toContain("string.single.sofistik");
+    expect(scopeFor("'C", 1)).not.toContain("variable.other.sofistik");
+    expect(scopeFor('B"')).toContain("string.double.sofistik");
+    expect(scopeFor('B"')).not.toContain("variable.other.sofistik");
   });
 
   it("keeps closed quotes and following record arguments separate from incomplete substitutions", async () => {
@@ -1420,7 +1442,7 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     const formatted = root.descendantsOfType("formatted_value")[0];
     expect(formatted.text).toBe("#(#Nold,8.1)");
     expect(formatted.childForFieldName("value").type).toBe("parenthesized_expression");
-    expect(scopeForNode(formatted)).not.toContain("variable.other.sofistik");
+    expect(scopeForNode(formatted)).toContain("variable.other.sofistik");
 
     const literalHash = root.descendantsOfType("literal_hash")[0];
     expect(literalHash.text).toBe("#");
