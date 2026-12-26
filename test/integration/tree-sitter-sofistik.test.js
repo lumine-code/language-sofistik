@@ -664,6 +664,49 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     }
   });
 
+  it("highlights complete CADINP scalars separately from units and separators", async () => {
+    await setUp(
+      "+PROG SOFIMSHC\n" +
+        "SPT NO 1 X -156.[mm] Y 1.E-03[m] Z +.25e+2[cm]\n" +
+        "LET#values 155., -157., 1E+3,-2e-3[Pa]\n" +
+        "LET#size ( 158.[N/mm²] ) (-159.) 160.[°C] 161.[%] 162.[d]\n" +
+        "LET#other 1.5E-2*4 (2.5+3.) #(-8.1) -11.,12., 13.\n" +
+        'HEAD "163.[mm]" ! 164.[mm]\n' +
+        "END\n",
+    );
+    await expectNoSyntaxError();
+
+    const expectScope = (values, scope) => {
+      for (const value of values) {
+        for (let offset = 0; offset < value.length; offset++) {
+          assert.ok(scopeFor(value, offset).includes(scope), value);
+        }
+      }
+    };
+    expectScope(
+      ["-156.", "1.E-03", "+.25e+2", "155.", "-157.", "1E+3", "-2e-3", "158.", "-159.", "-11.,12."],
+      "constant.numeric.sofistik",
+    );
+    expectScope(
+      ["[mm]", "[m]", "[cm]", "[Pa]", "[N/mm²]", "[°C]", "[%]", "[d]"],
+      "constant.other.sofistik",
+    );
+    for (const [value, offset] of [
+      ["-157.,", 5],
+      ["( 158.", 1],
+      ["1.5E-2*4", 0],
+      ["2.5+3.", 0],
+      ["-8.1", 1],
+      ["163.", 0],
+      ["164.", 0],
+    ]) {
+      assert.ok(!scopeFor(value, offset).includes("constant.numeric.sofistik"), value);
+    }
+    for (const value of ["163.[mm]", "164.[mm]"]) {
+      assert.ok(!scopeFor(value, 5).includes("constant.other.sofistik"));
+    }
+  });
+
   it("does not assign a function scope to a complete expression", async () => {
     await setUp(
       "+PROG SOFILOAD\nLC 1\nLINE QGRP 'PP' TYPE PG P 1.51*(#p_z3+0.36*0.06*26)[N/m] X1 0 X2 1\nEND\n",
