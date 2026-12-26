@@ -8,7 +8,7 @@
     "start": "$ "
   },
   "treeSitter": {
-    "parserSource": "github:lumine-code/tree-sitter-sofistik/include/aqua#00e391e102c569bcb9e6c0a4818411a8911462a0",
+    "parserSource": "github:lumine-code/tree-sitter-sofistik/include/aqua#1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75",
     "wasmBuildTool": "tree-sitter-cli#v0.27.3",
     "grammar": "sofistik-aqua.wasm",
     "highlightsQuery": "sofistik-highlights.scm",

@@ -38,6 +38,19 @@
 (number_list) @constant.numeric.sofistik
 (unit) @constant.other.sofistik
 
+; A function name may share its token with a preceding operator or argument.
+; Match only the final identifier before a call, including mixed-case names.
+([(bare_value) (parenthesized_content) (hash_argument_content)] @support.function.math.sofistik
+  . [(parenthesized_expression) (sequence_generator)]
+  (#is-not? test.descendantOfType formatted_value)
+  (#set! adjust.startAndEndAroundFirstMatchOf "(?<![A-Za-z0-9_])(?i:ABS|ACOS|ASIN|ATAN|ATAN2|ATN|COS|COSH|COT|DIV|EXP|INT|KWH|KWL|LGT|LIT|LN|LOG|LOG10|MAX|MIN|MOD|ROUND|SIGN|SIN|SINH|SQR|SQRT|TAN|TANH|TRUNC)$"))
+
+; In a macro such as TAN($(angle)), the preprocessor keeps the opening
+; parenthesis on the literal immediately before the substitution.
+((preprocessor_literal) @support.function.math.sofistik
+  (#is? test.typeAt "nextNamedSibling dollar_variable hash_variable")
+  (#set! adjust.startAndEndAroundFirstMatchOf "(?<![A-Za-z0-9_])(?i:ABS|ACOS|ASIN|ATAN|ATAN2|ATN|COS|COSH|COT|DIV|EXP|INT|KWH|KWL|LGT|LIT|LN|LOG|LOG10|MAX|MIN|MOD|ROUND|SIGN|SIN|SINH|SQR|SQRT|TAN|TANH|TRUNC)(?=\\(\\s*$)"))
+
 ; A formatted substitution belongs entirely to the variable, even when it
 ; contains arithmetic or a numeric format specification.
 ((expression_number) @constant.numeric.sofistik

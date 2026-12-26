@@ -1041,6 +1041,14 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       ],
       ["#(SQR(#a(#i+2)*1.5E-3), 8.3)", [], [], ["#(SQR(#a(#i+2)*1.5E-3), 8.3)"]],
       ["#x*-2.5/3", ["-2.5", "3"], [], ["#x"]],
+      ["(#a*-2.5+#b/-3.-4.)", ["-2.5", "-3.", "4."], [], ["#a", "#b"]],
+      ["(1[kN/(m²*K)]+2[kN/(m²*K)])", ["1", "2"], ["[kN/(m²*K)]", "[kN/(m²*K)]"], []],
+      [
+        "(1[kN/(m²*K)] 2[kN/(m²*K)] .1[kN/(m²*K)])",
+        ["1", "2", ".1"],
+        ["[kN/(m²*K)]", "[kN/(m²*K)]", "[kN/(m²*K)]"],
+        [],
+      ],
     ];
     const prefix = "LET#v ";
     const rows = cases.map(([text]) => prefix + text);
@@ -1069,6 +1077,49 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       assert.deepEqual(spans("constant.other.sofistik"), units, text);
       assert.deepEqual(spans("variable.other.sofistik"), variables, text);
     }
+  });
+
+  it("highlights only the called math function in calculations and indices", async () => {
+    await setUp(
+      "#define offset = ($(height)/TAN($(angle)))\n" +
+        "+PROG TEMPLATE\n" +
+        "LET#v SIN(30)+cos(45)*SQR(#v) MAX(1, miN(2,3)) SQRT(4) #idx(LOG10(100))\n" +
+        "LET#w (TAN(#v)+ABS(-2)*LGT(8)) DIV(1,2) #SIN(3) MYSIN(1) sin_value(2) SIN\n" +
+        'HEAD "SIN(1) #(SQR(4),8.1)" ! MAX(1,2)\nEND\n',
+    );
+    await expectNoSyntaxError();
+    const calls = [];
+    for (const [row, line] of editor.getText().split("\n").entries()) {
+      let word = "";
+      for (let column = 0; column <= line.length; column++) {
+        if (
+          column < line.length &&
+          editor
+            .scopeDescriptorForBufferPosition([row, column])
+            .getScopesArray()
+            .includes("support.function.math.sofistik")
+        ) {
+          word += line[column];
+        } else if (word) {
+          calls.push(word);
+          word = "";
+        }
+      }
+    }
+    assert.deepEqual(calls, [
+      "TAN",
+      "SIN",
+      "cos",
+      "SQR",
+      "MAX",
+      "miN",
+      "SQRT",
+      "LOG10",
+      "TAN",
+      "ABS",
+      "LGT",
+      "DIV",
+    ]);
   });
 
   it("highlights variables and quoted strings on the right side of a definition", async () => {

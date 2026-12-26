@@ -159,6 +159,24 @@ Resolved commit: 00e391e102c569bcb9e6c0a4818411a8911462a0
 Parser source: github:lumine-code/tree-sitter-sofistik/include/tendon#00e391e102c569bcb9e6c0a4818411a8911462a0
 Resolved commit: 00e391e102c569bcb9e6c0a4818411a8911462a0
 
+Parser source: github:lumine-code/tree-sitter-sofistik#1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+Resolved commit: 1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+
+Parser source: github:lumine-code/tree-sitter-sofistik/include/aqua#1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+Resolved commit: 1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+
+Parser source: github:lumine-code/tree-sitter-sofistik/include/decreator#1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+Resolved commit: 1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+
+Parser source: github:lumine-code/tree-sitter-sofistik/include/sofiload#1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+Resolved commit: 1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+
+Parser source: github:lumine-code/tree-sitter-sofistik/include/sofimshc#1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+Resolved commit: 1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+
+Parser source: github:lumine-code/tree-sitter-sofistik/include/tendon#1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+Resolved commit: 1f32d81a305eb4ea22ef99682b7ef8b4b4bf1a75
+
 Original file: LICENSE
 
 MIT License
