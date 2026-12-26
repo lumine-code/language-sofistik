@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 // A line-comment scope is also a promise that appending ordinary text at its
@@ -7,8 +9,7 @@ describe("language-sofistik comment scope boundaries", () => {
   let editor;
 
   beforeEach(async () => {
-    jasmine.useRealClock();
-    await lumine.packages.activatePackage(path.resolve(__dirname, ".."));
+    await lumine.packages.activatePackage(path.resolve(__dirname, "../.."));
     editor = await lumine.workspace.open();
     editor.setGrammar(lumine.grammars.grammarForScopeName("source.sofistik"));
   });
@@ -28,11 +29,17 @@ describe("language-sofistik comment scope boundaries", () => {
       await editor.languageMode.refresh?.();
       const position = editor.getBuffer().positionForCharacterIndex(text.indexOf(token));
       const scopes = editor.scopeDescriptorForBufferPosition(position).getScopesArray();
-      expect(scopes).toContain(expected);
+      assert.ok(scopes.includes(expected));
       if (!expected.startsWith("comment.line.")) {
-        expect(scopes.some((scope) => scope.startsWith("comment.line."))).toBe(false);
+        assert.equal(
+          scopes.some((scope) => scope.startsWith("comment.line.")),
+          false,
+        );
       } else {
-        expect(scopes.some((scope) => scope.startsWith("comment.block."))).toBe(false);
+        assert.equal(
+          scopes.some((scope) => scope.startsWith("comment.block.")),
+          false,
+        );
       }
     });
   }

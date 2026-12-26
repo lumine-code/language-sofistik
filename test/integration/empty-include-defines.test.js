@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 const CASES = [
@@ -27,42 +29,41 @@ describe("SOFiSTiK inherited inline DEFINE grammar", () => {
 
   for (const [filename, module, record, command] of CASES) {
     it(`retains empty inline values and following ${module} records through edits and undo`, async () => {
-      editor = await lumine.workspace.open(path.join(__dirname, "fixtures", filename));
-      expect(editor.getGrammar().scopeName).toBe(`source.sofistik.include.${module}`);
+      editor = await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", filename));
+      assert.equal(editor.getGrammar().scopeName, `source.sofistik.include.${module}`);
       for (const newline of ["\n", "\r\n"]) {
         for (const ending of ["", newline]) {
           editor.setText(
             ["#define empty =", "#define second =", record, "#define eof ="].join(newline) + ending,
           );
-          expect(await editor.whenGrammarSettled()).toBe(true);
+          assert.equal(await editor.whenGrammarSettled(), true);
           const root = rootNode();
-          expect(root.hasError).toBe(false);
+          assert.equal(root.hasError, false);
           const definitions = root.descendantsOfType("preprocessor_define_statement");
-          expect(definitions.map((node) => node.childForFieldName("name").text)).toEqual([
-            "empty",
-            "second",
-            "eof",
-          ]);
-          expect(definitions.map((node) => node.childForFieldName("value").text.trim())).toEqual([
-            "=",
-            "=",
-            "=",
-          ]);
+          assert.deepEqual(
+            definitions.map((node) => node.childForFieldName("name").text),
+            ["empty", "second", "eof"],
+          );
+          assert.deepEqual(
+            definitions.map((node) => node.childForFieldName("value").text.trim()),
+            ["=", "=", "="],
+          );
           for (const node of definitions) {
-            expect(node.childForFieldName("value").startPosition.row).toBe(node.startPosition.row);
-            expect(node.childForFieldName("value").endPosition.row).toBe(node.startPosition.row);
+            assert.equal(node.childForFieldName("value").startPosition.row, node.startPosition.row);
+            assert.equal(node.childForFieldName("value").endPosition.row, node.startPosition.row);
           }
-          expect(root.descendantsOfType("preprocessor_define_header")).toEqual([]);
-          expect(root.descendantsOfType("command_name").map((node) => node.text)).toEqual([
-            command,
-          ]);
-          expect(scopesAt(command)).toContain("keyword.control.sofistik");
+          assert.deepEqual(root.descendantsOfType("preprocessor_define_header"), []);
+          assert.deepEqual(
+            root.descendantsOfType("command_name").map((node) => node.text),
+            [command],
+          );
+          assert.ok(scopesAt(command).includes("keyword.control.sofistik"));
         }
       }
 
       const prefix = "#define empty =";
       editor.setText(`${prefix} 'initial'\n${record}\n`);
-      expect(await editor.whenGrammarSettled()).toBe(true);
+      assert.equal(await editor.whenGrammarSettled(), true);
       editor.getBuffer().clearUndoStack();
       editor.setTextInBufferRange(
         [
@@ -71,18 +72,19 @@ describe("SOFiSTiK inherited inline DEFINE grammar", () => {
         ],
         "",
       );
-      expect(await editor.whenGrammarSettled()).toBe(true);
-      expect(rootNode().hasError).toBe(false);
-      expect(
+      assert.equal(await editor.whenGrammarSettled(), true);
+      assert.equal(rootNode().hasError, false);
+      assert.equal(
         rootNode().descendantsOfType("preprocessor_define_statement")[0].childForFieldName("value")
           .text,
-      ).toBe("=");
-      expect(scopesAt(command)).toContain("keyword.control.sofistik");
+        "=",
+      );
+      assert.ok(scopesAt(command).includes("keyword.control.sofistik"));
       editor.undo();
-      expect(await editor.whenGrammarSettled()).toBe(true);
-      expect(editor.getText()).toBe(`${prefix} 'initial'\n${record}\n`);
-      expect(rootNode().hasError).toBe(false);
-      expect(scopesAt(command)).toContain("keyword.control.sofistik");
+      assert.equal(await editor.whenGrammarSettled(), true);
+      assert.equal(editor.getText(), `${prefix} 'initial'\n${record}\n`);
+      assert.equal(rootNode().hasError, false);
+      assert.ok(scopesAt(command).includes("keyword.control.sofistik"));
     });
   }
 });

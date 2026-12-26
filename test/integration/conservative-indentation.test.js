@@ -1,7 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("sofistik conservative indentation", () => {
   let editor;
   beforeEach(async () => {
-    jasmine.useRealClock();
     await lumine.packages.activatePackage("language-sofistik");
     editor = await lumine.workspace.open("indentation.dat");
     editor.update({ autoIndent: true, tabLength: 2, softTabs: true });
@@ -15,12 +16,12 @@ describe("sofistik conservative indentation", () => {
     return editor.lineTextForBufferRow(1);
   }
   it("does not guess indentation from an unfinished construct", async () => {
-    expect(await newline("LOOP#i 2")).toBe("");
+    assert.equal(await newline("LOOP#i 2"), "");
   });
   it("inherits manual indentation when continuing a line", async () => {
-    expect(await newline("  LET#value #i")).toBe("  ");
+    assert.equal(await newline("  LET#value #i"), "  ");
   });
   it("ignores structural-looking punctuation in comments", async () => {
-    expect(await newline("$ LOOP#i ( {")).toBe("");
+    assert.equal(await newline("$ LOOP#i ( {"), "");
   });
 });

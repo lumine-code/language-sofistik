@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("language-sofistik", () => {
@@ -8,8 +10,8 @@ describe("language-sofistik", () => {
   it("selects Tree-sitter for input files", () => {
     for (const extension of ["dat", "gra", "grb", "results", "include"]) {
       const grammar = lumine.grammars.selectGrammar(`model.${extension}`, "");
-      expect(grammar.scopeName).toBe("source.sofistik");
-      expect(grammar.type).toBe("tree-sitter");
+      assert.equal(grammar.scopeName, "source.sofistik");
+      assert.equal(grammar.type, "tree-sitter");
     }
   });
 
@@ -17,26 +19,28 @@ describe("language-sofistik", () => {
     await lumine.packages.activatePackage("language-log");
     for (const extension of ["erg", "lst", "prt", "urs"]) {
       const grammar = lumine.grammars.selectGrammar(`report.${extension}`, "");
-      expect(grammar.scopeName).toBe("text.sofistik-output");
-      expect(grammar.type).toBe("tree-sitter");
+      assert.equal(grammar.scopeName, "text.sofistik-output");
+      assert.equal(grammar.type, "tree-sitter");
     }
   });
 
   it("parses the main fixture without errors", async () => {
-    const editor = await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.dat"));
+    const editor = await lumine.workspace.open(
+      path.join(__dirname, "../../spec/fixtures", "sample.dat"),
+    );
     const languageMode = editor.getBuffer().getLanguageMode();
     await languageMode.ready;
 
     const root = editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => node.parent == null);
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("program").length).toBe(6);
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("program").length, 6);
   });
 
   it("uses a dollar sign for line comments", async () => {
     const editor = await lumine.workspace.open("model.dat");
     editor.setText("+PROG AQUA");
     editor.toggleLineCommentsForBufferRows(0, 0);
-    expect(editor.lineTextForBufferRow(0)).toBe("$ +PROG AQUA");
+    assert.equal(editor.lineTextForBufferRow(0), "$ +PROG AQUA");
   });
 
   it("renders record terminators with the syntax text color", () => {
@@ -47,7 +51,7 @@ describe("language-sofistik", () => {
     document.body.append(terminator, textColor);
 
     try {
-      expect(getComputedStyle(terminator).color).toBe(getComputedStyle(textColor).color);
+      assert.equal(getComputedStyle(terminator).color, getComputedStyle(textColor).color);
     } finally {
       terminator.remove();
       textColor.remove();

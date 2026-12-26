@@ -1,10 +1,12 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
 const PACKAGE_NAME = "language-sofistik";
 const EXPECTED_GRAMMARS = 7;
 const HIGHLIGHTS_QUERY = fs.readFileSync(
-  path.join(__dirname, "..", "grammars", "sofistik-highlights.scm"),
+  path.join(__dirname, "../..", "grammars", "sofistik-highlights.scm"),
   "utf8",
 );
 
@@ -12,15 +14,14 @@ describe(`${PACKAGE_NAME} Tree-sitter queries`, () => {
   let grammars;
 
   beforeEach(async () => {
-    jasmine.useRealClock();
-    const pack = await lumine.packages.activatePackage(path.resolve(__dirname, ".."));
+    const pack = await lumine.packages.activatePackage(path.resolve(__dirname, "../.."));
     grammars = pack.grammars
       .filter((grammar) => grammar.constructor.name === "TreeSitterGrammar")
       .filter((grammar) => grammar.packageName === PACKAGE_NAME);
   });
 
   it(`registers all ${EXPECTED_GRAMMARS} Tree-sitter grammar config(s)`, () => {
-    expect(grammars.length).toBe(EXPECTED_GRAMMARS);
+    assert.equal(grammars.length, EXPECTED_GRAMMARS);
   });
 
   it("loads the parser and compiles every query", async () => {
@@ -37,11 +38,11 @@ describe(`${PACKAGE_NAME} Tree-sitter queries`, () => {
         }
       }
     }
-    expect(failures).toEqual([]);
+    assert.deepEqual(failures, []);
   });
 
   it("dispatches string scopes through named nodes rather than text predicates", () => {
-    expect(HIGHLIGHTS_QUERY).not.toContain("((string)");
+    assert.ok(!HIGHLIGHTS_QUERY.includes("((string)"));
     for (const type of [
       "single_quoted_string",
       "double_quoted_string",
@@ -50,7 +51,7 @@ describe(`${PACKAGE_NAME} Tree-sitter queries`, () => {
       "unterminated_single_quoted_string",
       "unterminated_double_quoted_string",
     ]) {
-      expect(HIGHLIGHTS_QUERY).toContain(`(${type})`);
+      assert.ok(HIGHLIGHTS_QUERY.includes(`(${type})`));
     }
   });
 });

@@ -1,16 +1,18 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
 const REGRESSION_FIXTURE = fs.readFileSync(
-  path.join(__dirname, "fixtures", "tree-sitter-regressions.dat"),
+  path.join(__dirname, "../../spec/fixtures", "tree-sitter-regressions.dat"),
   "utf8",
 );
 const FLAT_PREPROCESSOR_FIXTURE = fs.readFileSync(
-  path.join(__dirname, "fixtures", "flat-preprocessor.dat"),
+  path.join(__dirname, "../../spec/fixtures", "flat-preprocessor.dat"),
   "utf8",
 );
 const MODERN_SYNTAX_FIXTURE = fs.readFileSync(
-  path.join(__dirname, "fixtures", "modern-syntax.dat"),
+  path.join(__dirname, "../../spec/fixtures", "modern-syntax.dat"),
   "utf8",
 );
 
@@ -30,7 +32,7 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
   const scopeFor = (needle, offset = 0) => {
     const index = editor.getText().indexOf(needle);
-    expect(index).not.toBe(-1);
+    assert.notEqual(index, -1);
     const position = editor.getBuffer().positionForCharacterIndex(index + offset);
     return editor.scopeDescriptorForBufferPosition(position).toString();
   };
@@ -45,35 +47,35 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
   const rootNode = (targetEditor = editor) => {
     const root = targetEditor.getSyntaxNodeAtBufferPosition([0, 0], (node) => node.parent == null);
-    expect(root).not.toBeNull();
+    assert.notEqual(root, null);
     return root;
   };
 
   const expectNoSyntaxError = async (targetEditor = editor) => {
     await targetEditor.getBuffer().getLanguageMode().atTransactionEnd();
-    expect(rootNode(targetEditor).hasError).toBe(false);
+    assert.equal(rootNode(targetEditor).hasError, false);
   };
 
   const expectOrphanRowError = (row) => {
     const root = rootNode();
     const errors = root.descendantsOfType("ERROR");
-    expect(root.hasError).toBe(true);
-    expect(errors.length).toBeGreaterThan(0);
+    assert.equal(root.hasError, true);
+    assert.ok(errors.length > 0);
     for (const error of errors) {
-      expect(error.startPosition.row).toBe(row);
-      expect(error.endPosition.row).toBe(row);
+      assert.equal(error.startPosition.row, row);
+      assert.equal(error.endPosition.row, row);
     }
   };
 
   const expectFoldableRows = (foldableRows, otherRows) => {
-    for (const row of foldableRows) expect(editor.isFoldableAtBufferRow(row)).toBe(true);
-    for (const row of otherRows) expect(editor.isFoldableAtBufferRow(row)).toBe(false);
+    for (const row of foldableRows) assert.equal(editor.isFoldableAtBufferRow(row), true);
+    for (const row of otherRows) assert.equal(editor.isFoldableAtBufferRow(row), false);
   };
 
   const expectFoldAt = (row, expectedRange) => {
     editor.unfoldAll();
     editor.foldBufferRow(row);
-    expect(foldedBufferRanges()).toEqual([expectedRange]);
+    assert.deepEqual(foldedBufferRanges(), [expectedRange]);
   };
 
   beforeEach(async () => {
@@ -86,24 +88,27 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
         "+PROG SLAB\nTASK TYPE DEFL\nSTIF TYPE SEFF\nEND\n",
     );
     await expectNoSyntaxError();
-    expect(scopeFor("SLAB")).toContain("support.class.sofistik");
+    assert.ok(scopeFor("SLAB").includes("support.class.sofistik"));
     for (const command of ["MLAW", "RREF", "TASK", "STIF"])
-      expect(scopeFor(command)).toContain("keyword.control.sofistik");
+      assert.ok(scopeFor(command).includes("keyword.control.sofistik"));
     for (const item of ["MODE", "LCR", "TYPE"])
-      expect(scopeFor(item)).toContain("entity.name.function.sofistik");
-    expect(scopeFor("DEFL")).not.toContain("keyword.control.sofistik");
+      assert.ok(scopeFor(item).includes("entity.name.function.sofistik"));
+    assert.ok(!scopeFor("DEFL").includes("keyword.control.sofistik"));
   });
 
   it("highlights continuation markers on every line of a module-free include fragment", async () => {
     const source = "del#n2s ; sto#n2s 0 $$\n0 $$\n0 $$\n0 $$\n";
     await setUp(source);
     await expectNoSyntaxError();
-    expect(rootNode().descendantsOfType("program").length).toBe(0);
+    assert.equal(rootNode().descendantsOfType("program").length, 0);
     const markers = rootNode().descendantsOfType(["comment", "continuation"]);
-    expect(markers.map((node) => node.text)).toEqual(["$$", "$$", "$$", "$$"]);
+    assert.deepEqual(
+      markers.map((node) => node.text),
+      ["$$", "$$", "$$", "$$"],
+    );
     for (const marker of markers) {
-      expect(scopeForNode(marker)).toContain("comment.line.sofistik");
-      expect(scopeForNode(marker, 1)).toContain("comment.line.sofistik");
+      assert.ok(scopeForNode(marker).includes("comment.line.sofistik"));
+      assert.ok(scopeForNode(marker, 1).includes("comment.line.sofistik"));
     }
 
     editor.getBuffer().setTextInRange(
@@ -114,9 +119,9 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       "$ comment",
     );
     await expectNoSyntaxError();
-    expect(scopeFor("$ comment")).toContain("comment.line.sofistik");
+    assert.ok(scopeFor("$ comment").includes("comment.line.sofistik"));
     for (const marker of rootNode().descendantsOfType(["comment", "continuation"])) {
-      expect(scopeForNode(marker)).toContain("comment.line.sofistik");
+      assert.ok(scopeForNode(marker).includes("comment.line.sofistik"));
     }
   });
 
@@ -132,38 +137,41 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
         await setUp(records.join(newline) + finalNewline);
         await expectNoSyntaxError();
         const root = rootNode();
-        expect(root.descendantsOfType("program").length).toBe(0);
-        expect(root.descendantsOfType("module_name").length).toBe(0);
-        expect(root.descendantsOfType("command_name").length).toBe(0);
-        expect(root.descendantsOfType("invalid_command").length).toBe(0);
-        expect(root.descendantsOfType("ignored_text").length).toBe(0);
-        expect(root.descendantsOfType("unscoped_record").length).toBe(4);
+        assert.equal(root.descendantsOfType("program").length, 0);
+        assert.equal(root.descendantsOfType("module_name").length, 0);
+        assert.equal(root.descendantsOfType("command_name").length, 0);
+        assert.equal(root.descendantsOfType("invalid_command").length, 0);
+        assert.equal(root.descendantsOfType("ignored_text").length, 0);
+        assert.equal(root.descendantsOfType("unscoped_record").length, 4);
         const strings = root.descendantsOfType("string");
-        expect(strings.map((node) => node.text)).toEqual([
-          '"G_1 "',
-          "'PART'",
-          '"P_0 "',
-          "'PART'",
-          '"C_1 "',
-          "'PART'",
-          '"$ ! // #literal"',
-          "'plain $ ! // #value'",
-        ]);
+        assert.deepEqual(
+          strings.map((node) => node.text),
+          [
+            '"G_1 "',
+            "'PART'",
+            '"P_0 "',
+            "'PART'",
+            '"C_1 "',
+            "'PART'",
+            '"$ ! // #literal"',
+            "'plain $ ! // #value'",
+          ],
+        );
         for (const string of strings) {
           const scope = string.text.startsWith('"')
             ? "string.double.sofistik"
             : "string.single.sofistik";
           for (const offset of [0, 1, string.text.length - 1]) {
-            expect(scopeForNode(string, offset)).toContain(scope);
-            expect(scopeForNode(string, offset)).not.toContain("comment.line.sofistik");
+            assert.ok(scopeForNode(string, offset).includes(scope));
+            assert.ok(!scopeForNode(string, offset).includes("comment.line.sofistik"));
           }
         }
-        expect(root.descendantsOfType("comment").map((node) => node.text)).toEqual([
-          "$ prestress",
-          "! permanent",
-        ]);
+        assert.deepEqual(
+          root.descendantsOfType("comment").map((node) => node.text),
+          ["$ prestress", "! permanent"],
+        );
         for (const comment of root.descendantsOfType("comment")) {
-          expect(scopeForNode(comment, 1)).toContain("comment.line.sofistik");
+          assert.ok(scopeForNode(comment, 1).includes("comment.line.sofistik"));
         }
       }
     }
@@ -173,12 +181,12 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     await setUp("'single $ ! // #literal'; \"double $ ! // #literal\"");
     await expectNoSyntaxError();
     const root = rootNode();
-    expect(root.descendantsOfType("unscoped_record").length).toBe(2);
-    expect(root.descendantsOfType("ignored_text").length).toBe(0);
-    expect(root.descendantsOfType("comment").length).toBe(0);
-    expect(root.descendantsOfType("command_name").length).toBe(0);
-    expect(scopeFor("'single", 1)).toContain("string.single.sofistik");
-    expect(scopeFor('"double', 1)).toContain("string.double.sofistik");
+    assert.equal(root.descendantsOfType("unscoped_record").length, 2);
+    assert.equal(root.descendantsOfType("ignored_text").length, 0);
+    assert.equal(root.descendantsOfType("comment").length, 0);
+    assert.equal(root.descendantsOfType("command_name").length, 0);
+    assert.ok(scopeFor("'single", 1).includes("string.single.sofistik"));
+    assert.ok(scopeFor('"double', 1).includes("string.double.sofistik"));
   });
 
   it("retains headerless string scopes while comments and closing quotes are edited", async () => {
@@ -187,12 +195,12 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     const buffer = editor.getBuffer();
     const expectScopes = async () => {
       await expectNoSyntaxError();
-      expect(rootNode().descendantsOfType("program").length).toBe(0);
-      expect(rootNode().descendantsOfType("command_name").length).toBe(0);
-      expect(scopeFor('"G_1 "', 1)).toContain("string.double.sofistik");
-      expect(scopeFor("'PART", 1)).toContain("string.single.sofistik");
-      expect(scopeFor('"C_1 "', 1)).toContain("string.double.sofistik");
-      expect(scopeFor("'NEXT'", 1)).toContain("string.single.sofistik");
+      assert.equal(rootNode().descendantsOfType("program").length, 0);
+      assert.equal(rootNode().descendantsOfType("command_name").length, 0);
+      assert.ok(scopeFor('"G_1 "', 1).includes("string.double.sofistik"));
+      assert.ok(scopeFor("'PART", 1).includes("string.single.sofistik"));
+      assert.ok(scopeFor('"C_1 "', 1).includes("string.double.sofistik"));
+      assert.ok(scopeFor("'NEXT'", 1).includes("string.single.sofistik"));
     };
     await expectScopes();
     buffer.delete([
@@ -200,23 +208,24 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       [0, Infinity],
     ]);
     await expectScopes();
-    expect(rootNode().descendantsOfType("comment").length).toBe(0);
+    assert.equal(rootNode().descendantsOfType("comment").length, 0);
     buffer.delete([
       [0, firstRecord.length - 1],
       [0, firstRecord.length],
     ]);
     await expectScopes();
-    expect(
+    assert.deepEqual(
       rootNode()
         .descendantsOfType("unterminated_single_quoted_string")
         .map((node) => node.text),
-    ).toEqual(["'PART"]);
+      ["'PART"],
+    );
     buffer.insert([0, firstRecord.length - 1], "'");
     await expectScopes();
-    expect(rootNode().descendantsOfType("unterminated_single_quoted_string").length).toBe(0);
+    assert.equal(rootNode().descendantsOfType("unterminated_single_quoted_string").length, 0);
     buffer.insert([0, firstRecord.length], " $ comment");
     await expectScopes();
-    expect(scopeFor("$ comment", 1)).toContain("comment.line.sofistik");
+    assert.ok(scopeFor("$ comment", 1).includes("comment.line.sofistik"));
   });
 
   it("builds nested program, command, record, and item nodes", async () => {
@@ -226,15 +235,13 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     const program = rootNode().descendantsOfType("program")[0];
     const header = program.childForFieldName("header");
     const command = program.descendantsOfType("command")[0];
-    expect(header.childForFieldName("module").text).toBe("SOFIMSHA");
-    expect(command.childForFieldName("name").text).toBe("NODE");
-    expect(command.descendantsOfType("implicit_record").length).toBe(1);
-    expect(command.descendantsOfType("item_name").map((node) => node.text)).toEqual([
-      "X",
-      "Y",
-      "X",
-      "Y",
-    ]);
+    assert.equal(header.childForFieldName("module").text, "SOFIMSHA");
+    assert.equal(command.childForFieldName("name").text, "NODE");
+    assert.equal(command.descendantsOfType("implicit_record").length, 1);
+    assert.deepEqual(
+      command.descendantsOfType("item_name").map((node) => node.text),
+      ["X", "Y", "X", "Y"],
+    );
   });
 
   it("keeps STO definitions highlighted after an ACT table", async () => {
@@ -256,26 +263,29 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     await expectNoSyntaxError();
     const root = rootNode();
-    expect(root.descendantsOfType("table_definition").length).toBe(1);
-    expect(root.descendantsOfType("table_row").length).toBe(4);
+    assert.equal(root.descendantsOfType("table_definition").length, 1);
+    assert.equal(root.descendantsOfType("table_row").length, 4);
     const act = root
       .descendantsOfType("command")
       .find((node) => node.childForFieldName("name").text === "act");
     const statements = root.descendantsOfType("variable_statement");
-    expect(act.descendantsOfType("variable_statement").length).toBe(0);
-    expect(act.endIndex).toBeLessThanOrEqual(statements[0].startIndex);
-    for (const statement of statements) expect(statement.parent.id).toBe(act.parent.id);
+    assert.equal(act.descendantsOfType("variable_statement").length, 0);
+    assert.ok(act.endIndex <= statements[0].startIndex);
+    for (const statement of statements) assert.equal(statement.parent.id, act.parent.id);
     const keywords = root.descendantsOfType("variable_keyword");
-    expect(keywords.map((node) => node.text)).toEqual(["sto", "sto", "sto", "sto", "sto"]);
+    assert.deepEqual(
+      keywords.map((node) => node.text),
+      ["sto", "sto", "sto", "sto", "sto"],
+    );
     for (const keyword of keywords) {
-      expect(scopeForNode(keyword, 1)).toContain("keyword.control.sofistik");
+      assert.ok(scopeForNode(keyword, 1).includes("keyword.control.sofistik"));
     }
     for (const variable of ["#D_f", "#B_1", "#B_2", "#L_1", "#L_2"]) {
-      expect(scopeFor(variable, 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeFor(variable, 1).includes("variable.other.sofistik"));
     }
-    expect(scopeFor("type", 1)).toContain("entity.name.function.sofistik");
-    expect(scopeFor("1.35", 1)).toContain("constant.numeric.sofistik");
-    expect(scopeFor("'live:u-z'", 1)).toContain("string.single.sofistik");
+    assert.ok(scopeFor("type", 1).includes("entity.name.function.sofistik"));
+    assert.ok(scopeFor("1.35", 1).includes("constant.numeric.sofistik"));
+    assert.ok(scopeFor("'live:u-z'", 1).includes("string.single.sofistik"));
   });
 
   it("ends a table at each variable command and requires an explicit new table header", async () => {
@@ -300,23 +310,23 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       const command = commands[0];
       const statement = root.descendantsOfType("variable_statement")[0];
       const keyword = statement.childForFieldName("keyword");
-      expect(keyword.text.toUpperCase()).toBe(source.slice(0, 3).toUpperCase());
-      expect(scopeForNode(keyword, 1)).toContain("keyword.control.sofistik");
-      expect(statement.parent.id).toBe(command.parent.id);
-      expect(command.endIndex).toBeLessThanOrEqual(statement.startIndex);
-      expect(command.descendantsOfType("variable_statement").length).toBe(0);
-      expect(command.descendantsOfType("table_row").map((node) => node.text.trim())).toEqual([
-        "lp_u q_1 cond STO",
-        "STO q_1 cond plain",
-        "let q_1 unsi plain",
-      ]);
-      expect(commands[1].descendantsOfType("table_row").map((node) => node.text.trim())).toEqual([
-        "lp_Q q_2 excl",
-      ]);
+      assert.equal(keyword.text.toUpperCase(), source.slice(0, 3).toUpperCase());
+      assert.ok(scopeForNode(keyword, 1).includes("keyword.control.sofistik"));
+      assert.equal(statement.parent.id, command.parent.id);
+      assert.ok(command.endIndex <= statement.startIndex);
+      assert.equal(command.descendantsOfType("variable_statement").length, 0);
+      assert.deepEqual(
+        command.descendantsOfType("table_row").map((node) => node.text.trim()),
+        ["lp_u q_1 cond STO", "STO q_1 cond plain", "let q_1 unsi plain"],
+      );
+      assert.deepEqual(
+        commands[1].descendantsOfType("table_row").map((node) => node.text.trim()),
+        ["lp_Q q_2 excl"],
+      );
       for (const value of ["STO q_1", "let q_1"]) {
-        expect(scopeFor(value, 1)).not.toContain("keyword.control.sofistik");
+        assert.ok(!scopeFor(value, 1).includes("keyword.control.sofistik"));
       }
-      expect(scopeFor("LC 1", 1)).toContain("keyword.control.sofistik");
+      assert.ok(scopeFor("LC 1", 1).includes("keyword.control.sofistik"));
     }
   });
 
@@ -341,10 +351,10 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       );
       await expectNoSyntaxError();
       const root = rootNode();
-      expect(root.descendantsOfType("table_row").length).toBe(1);
-      expect(root.descendantsOfType(type).length).toBeGreaterThan(0);
-      expect(scopeFor(needle, 1)).toContain(scope);
-      expect(scopeFor("LC 1", 1)).toContain("keyword.control.sofistik");
+      assert.equal(root.descendantsOfType("table_row").length, 1);
+      assert.ok(root.descendantsOfType(type).length > 0);
+      assert.ok(scopeFor(needle, 1).includes(scope));
+      assert.ok(scopeFor("LC 1", 1).includes("keyword.control.sofistik"));
     }
   });
 
@@ -359,26 +369,27 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     await expectNoSyntaxError();
     const root = rootNode();
     const command = root.descendantsOfType("command")[0];
-    expect(command.descendantsOfType("table_definition").length).toBe(1);
-    expect(command.descendantsOfType("table_row").map((node) => node.text.trim())).toEqual([
-      "lp_u q_1 cond",
-      "lp_x q_1 unsi",
-    ]);
-    expect(
+    assert.equal(command.descendantsOfType("table_definition").length, 1);
+    assert.deepEqual(
+      command.descendantsOfType("table_row").map((node) => node.text.trim()),
+      ["lp_u q_1 cond", "lp_x q_1 unsi"],
+    );
+    assert.deepEqual(
       command
         .descendantsOfType("preprocessor_directive")
         .map((node) => node.childForFieldName("keyword").text.toUpperCase()),
-    ).toEqual(["#INCLUDE", "#UNDEF"]);
+      ["#INCLUDE", "#UNDEF"],
+    );
     for (const directive of ["#include", "#undef"]) {
-      expect(scopeFor(directive, 1)).toContain("entity.name.section.sofistik");
+      assert.ok(scopeFor(directive, 1).includes("entity.name.section.sofistik"));
     }
     for (const argument of ["rows.inc", "macro"]) {
-      expect(scopeFor(argument, 1)).toContain("string.other.sofistik");
+      assert.ok(scopeFor(argument, 1).includes("string.other.sofistik"));
     }
-    expect(scopeFor("STO#remaining", 1)).toContain("keyword.control.sofistik");
+    assert.ok(scopeFor("STO#remaining", 1).includes("keyword.control.sofistik"));
     const statement = root.descendantsOfType("variable_statement")[0];
-    expect(statement.parent.id).toBe(command.parent.id);
-    expect(command.endIndex).toBeLessThanOrEqual(statement.startIndex);
+    assert.equal(statement.parent.id, command.parent.id);
+    assert.ok(command.endIndex <= statement.startIndex);
   });
 
   it("preserves variable highlighting when an ACT header becomes and stops being tabular", async () => {
@@ -399,17 +410,20 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       const isTable = header === "ACT TYPE PART SUP";
       if (isTable) expectOrphanRowError(4);
       else await expectNoSyntaxError();
-      expect(root.descendantsOfType("table_definition").length).toBe(isTable ? 1 : 0);
-      expect(root.descendantsOfType("table_row").length).toBe(isTable ? 1 : 0);
+      assert.equal(root.descendantsOfType("table_definition").length, isTable ? 1 : 0);
+      assert.equal(root.descendantsOfType("table_row").length, isTable ? 1 : 0);
       if (isTable) {
         const command = root.descendantsOfType("command")[0];
         const statement = root.descendantsOfType("variable_statement")[0];
-        expect(statement.parent.id).toBe(command.parent.id);
-        expect(command.endIndex).toBeLessThanOrEqual(statement.startIndex);
+        assert.equal(statement.parent.id, command.parent.id);
+        assert.ok(command.endIndex <= statement.startIndex);
       }
-      expect(root.descendantsOfType("variable_keyword").map((node) => node.text)).toEqual(["STO"]);
-      expect(scopeFor("STO#saved", 1)).toContain("keyword.control.sofistik");
-      expect(scopeFor("#saved", 1)).toContain("variable.other.sofistik");
+      assert.deepEqual(
+        root.descendantsOfType("variable_keyword").map((node) => node.text),
+        ["STO"],
+      );
+      assert.ok(scopeFor("STO#saved", 1).includes("keyword.control.sofistik"));
+      assert.ok(scopeFor("#saved", 1).includes("variable.other.sofistik"));
     }
   });
 
@@ -423,12 +437,12 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       expectOrphanRowError(4);
       const command = root.descendantsOfType("command")[0];
       const statement = root.descendantsOfType("variable_statement")[0];
-      expect(root.descendantsOfType("table_row").length).toBe(1);
-      expect(statement.parent.id).toBe(command.parent.id);
-      expect(command.endIndex).toBeLessThanOrEqual(statement.startIndex);
-      expect(scopeFor(keyword, 1)).toContain("keyword.control.sofistik");
-      expect(scopeFor("lp_x", 1)).not.toContain("keyword.control.sofistik");
-      expect(scopeFor("lp_x", 1)).not.toContain("entity.name.function.sofistik");
+      assert.equal(root.descendantsOfType("table_row").length, 1);
+      assert.equal(statement.parent.id, command.parent.id);
+      assert.ok(command.endIndex <= statement.startIndex);
+      assert.ok(scopeFor(keyword, 1).includes("keyword.control.sofistik"));
+      assert.ok(!scopeFor("lp_x", 1).includes("keyword.control.sofistik"));
+      assert.ok(!scopeFor("lp_x", 1).includes("entity.name.function.sofistik"));
 
       buffer.delete([
         [3, 0],
@@ -436,31 +450,40 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       ]);
       await expectNoSyntaxError();
       root = rootNode();
-      expect(root.descendantsOfType("table_row").map((node) => node.text.trim())).toEqual([
-        "lp_u q_1 cond",
-        "lp_x q_1 unsi",
-      ]);
-      expect(root.descendantsOfType("variable_statement").length).toBe(0);
+      assert.deepEqual(
+        root.descendantsOfType("table_row").map((node) => node.text.trim()),
+        ["lp_u q_1 cond", "lp_x q_1 unsi"],
+      );
+      assert.equal(root.descendantsOfType("variable_statement").length, 0);
     }
   });
 
   it("applies SOFiSTiK scopes without decorating parser recovery nodes", async () => {
     await setUp("@ SOFiSTiK 2026\n+PROG AQUA\nCONC NO 1\nEND\n+PROG UNKNOWN\nEND\n");
 
-    expect(editor.scopeDescriptorForBufferPosition([0, 3]).toString()).toContain(
-      "meta.version.sofistik",
+    assert.ok(
+      editor.scopeDescriptorForBufferPosition([0, 3]).toString().includes("meta.version.sofistik"),
     );
-    expect(editor.scopeDescriptorForBufferPosition([1, 1]).toString()).toContain(
-      "support.class.sofistik",
+    assert.ok(
+      editor.scopeDescriptorForBufferPosition([1, 1]).toString().includes("support.class.sofistik"),
     );
-    expect(editor.scopeDescriptorForBufferPosition([2, 1]).toString()).toContain(
-      "keyword.control.sofistik",
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition([2, 1])
+        .toString()
+        .includes("keyword.control.sofistik"),
     );
-    expect(editor.scopeDescriptorForBufferPosition([2, 6]).toString()).toContain(
-      "entity.name.function.sofistik",
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition([2, 6])
+        .toString()
+        .includes("entity.name.function.sofistik"),
     );
-    expect(editor.scopeDescriptorForBufferPosition([4, 7]).toString()).not.toContain(
-      "invalid.illegal.sofistik",
+    assert.ok(
+      !editor
+        .scopeDescriptorForBufferPosition([4, 7])
+        .toString()
+        .includes("invalid.illegal.sofistik"),
     );
   });
 
@@ -473,22 +496,34 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     await expectNoSyntaxError();
     const root = rootNode();
-    expect(root.descendantsOfType("invalid_module").length).toBe(0);
-    expect(root.descendantsOfType("invalid_command").length).toBe(0);
+    assert.equal(root.descendantsOfType("invalid_module").length, 0);
+    assert.equal(root.descendantsOfType("invalid_command").length, 0);
 
     const modules = root.descendantsOfType("module_name");
-    expect(modules.map((node) => node.text.toUpperCase())).toEqual(["DBMERG", "STAR2", "TUNARS"]);
+    assert.deepEqual(
+      modules.map((node) => node.text.toUpperCase()),
+      ["DBMERG", "STAR2", "TUNARS"],
+    );
     for (const module of modules) {
-      expect(editor.scopeDescriptorForBufferPosition(module.startPosition).toString()).toContain(
-        "support.class.sofistik",
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition(module.startPosition)
+          .toString()
+          .includes("support.class.sofistik"),
       );
     }
 
     const commands = root.descendantsOfType("command_name");
-    expect(commands.map((node) => node.text.toUpperCase())).toEqual(["HEAD", "CDB", "BEME", "GEO"]);
+    assert.deepEqual(
+      commands.map((node) => node.text.toUpperCase()),
+      ["HEAD", "CDB", "BEME", "GEO"],
+    );
     for (const command of commands) {
-      expect(editor.scopeDescriptorForBufferPosition(command.startPosition).toString()).toContain(
-        "keyword.control.sofistik",
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition(command.startPosition)
+          .toString()
+          .includes("keyword.control.sofistik"),
       );
     }
   });
@@ -496,11 +531,17 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
   it("highlights TEMPLATE commands and END records", async () => {
     await setUp("+PROG TEMPLATE\nHEAD variables\nEND\n");
 
-    expect(editor.scopeDescriptorForBufferPosition([1, 1]).toString()).toContain(
-      "keyword.control.sofistik",
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition([1, 1])
+        .toString()
+        .includes("keyword.control.sofistik"),
     );
-    expect(editor.scopeDescriptorForBufferPosition([2, 1]).toString()).toContain(
-      "keyword.control.sofistik",
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition([2, 1])
+        .toString()
+        .includes("keyword.control.sofistik"),
     );
   });
 
@@ -520,16 +561,16 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
       for (let column = 0; column < word.length; column++) {
         const scope = editor.scopeDescriptorForBufferPosition([2, column]).toString();
-        expect(scope).not.toContain("string.");
-        expect(scope.includes("keyword.control.sofistik")).toBe(word === "head");
+        assert.ok(!scope.includes("string."));
+        assert.equal(scope.includes("keyword.control.sofistik"), word === "head");
       }
     }
 
     for (const suffix of ["\n", "\nend\n"]) {
       buffer.setText(`+prog sofiload\nhea${suffix}`);
       await languageMode.atTransactionEnd();
-      expect(scopeFor("hea", 1)).not.toContain("string.");
-      expect(scopeFor("hea", 1)).not.toContain("keyword.control.sofistik");
+      assert.ok(!scopeFor("hea", 1).includes("string."));
+      assert.ok(!scopeFor("hea", 1).includes("keyword.control.sofistik"));
     }
   });
 
@@ -541,15 +582,12 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     await expectNoSyntaxError();
     const names = rootNode().descendantsOfType("preprocessor_name");
-    expect(names.map((node) => node.text)).toEqual([
-      "block_name",
-      "value_name",
-      "block_name",
-      "value_name",
-      "partial_name",
-    ]);
+    assert.deepEqual(
+      names.map((node) => node.text),
+      ["block_name", "value_name", "block_name", "value_name", "partial_name"],
+    );
     for (const name of names) {
-      expect(scopeForNode(name, 1)).toContain("string.other.sofistik");
+      assert.ok(scopeForNode(name, 1).includes("string.other.sofistik"));
     }
   });
 
@@ -562,24 +600,24 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     await expectNoSyntaxError();
     const directives = rootNode().descendantsOfType("preprocessor_directive");
-    expect(directives.length).toBe(3);
+    assert.equal(directives.length, 3);
     for (const directive of directives) {
       const keyword = directive.childForFieldName("keyword");
       const argument = directive.childForFieldName("argument");
-      expect(keyword.text.toUpperCase()).toBe("$BLOCK");
-      expect(scopeForNode(keyword, 1)).toContain("entity.name.section.sofistik");
-      expect(scopeForNode(keyword, 1)).not.toContain("comment.line.sofistik");
-      expect(scopeForNode(argument, 1)).toContain("string.other.sofistik");
-      expect(scopeForNode(argument, 1)).not.toContain("comment.line.sofistik");
+      assert.equal(keyword.text.toUpperCase(), "$BLOCK");
+      assert.ok(scopeForNode(keyword, 1).includes("entity.name.section.sofistik"));
+      assert.ok(!scopeForNode(keyword, 1).includes("comment.line.sofistik"));
+      assert.ok(scopeForNode(argument, 1).includes("string.other.sofistik"));
+      assert.ok(!scopeForNode(argument, 1).includes("comment.line.sofistik"));
     }
-    expect(scopeFor("$ reuse saved input", 2)).toContain("comment.line.sofistik");
+    assert.ok(scopeFor("$ reuse saved input", 2).includes("comment.line.sofistik"));
     const group = rootNode()
       .descendantsOfType("command")
       .find((node) => node.childForFieldName("name").text === "GRP");
-    expect(group.descendantsOfType("table_row").map((node) => node.text.trim())).toEqual([
-      "1 1.0",
-      "2 0.5",
-    ]);
+    assert.deepEqual(
+      group.descendantsOfType("table_row").map((node) => node.text.trim()),
+      ["1 1.0", "2 0.5"],
+    );
   });
 
   it("keeps ordinary dollar comments and BLOCK-like command text separate from directives", async () => {
@@ -589,24 +627,24 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     await expectNoSyntaxError();
-    expect(rootNode().descendantsOfType("preprocessor_directive").length).toBe(0);
-    expect(scopeFor("$BLOCK note", 1)).toContain("comment.line.sofistik");
-    expect(scopeFor("$BLOCK SETname", 1)).toContain("comment.line.sofistik");
-    expect(scopeFor("$BLOCK SET1extra", 1)).toContain("comment.line.sofistik");
-    expect(scopeFor("$ BLOCK SET1", 1)).toContain("comment.line.sofistik");
-    expect(scopeFor("echo $BLOCK", 6)).toContain("string.unquoted.sofistik");
-    expect(scopeFor("'$BLOCK SET1'", 2)).toContain("string.single.sofistik");
+    assert.equal(rootNode().descendantsOfType("preprocessor_directive").length, 0);
+    assert.ok(scopeFor("$BLOCK note", 1).includes("comment.line.sofistik"));
+    assert.ok(scopeFor("$BLOCK SETname", 1).includes("comment.line.sofistik"));
+    assert.ok(scopeFor("$BLOCK SET1extra", 1).includes("comment.line.sofistik"));
+    assert.ok(scopeFor("$ BLOCK SET1", 1).includes("comment.line.sofistik"));
+    assert.ok(scopeFor("echo $BLOCK", 6).includes("string.unquoted.sofistik"));
+    assert.ok(scopeFor("'$BLOCK SET1'", 2).includes("string.single.sofistik"));
   });
 
   it("treats program options as comments and enum-like values as plain text", async () => {
     await setUp("+PROG TENDON URS:9\nAXES VAL3 11 KIND QUAD\nAXES VAL3 12 quad\nEND\n");
 
     await expectNoSyntaxError();
-    expect(scopeFor("+PROG", 1)).toContain("support.class.sofistik");
-    expect(scopeFor("TENDON", 1)).toContain("support.class.sofistik");
-    expect(scopeFor("URS:9", 1)).toContain("comment.other.sofistik");
+    assert.ok(scopeFor("+PROG", 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor("TENDON", 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor("URS:9", 1).includes("comment.other.sofistik"));
     for (const value of ["QUAD", "quad"]) {
-      expect(scopeFor(value, 1)).not.toContain("constant.other.sofistik");
+      assert.ok(!scopeFor(value, 1).includes("constant.other.sofistik"));
     }
   });
 
@@ -617,12 +655,12 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     await expectNoSyntaxError();
-    expect(rootNode().descendantsOfType("invalid_command").length).toBe(0);
+    assert.equal(rootNode().descendantsOfType("invalid_command").length, 0);
     for (const command of ["PAGE", "SEIT"]) {
-      expect(scopeFor(command, 1)).toContain("keyword.control.sofistik");
+      assert.ok(scopeFor(command, 1).includes("keyword.control.sofistik"));
     }
     for (const item of ["UNII", "UNIE"]) {
-      expect(scopeFor(item, 1)).toContain("entity.name.function.sofistik");
+      assert.ok(scopeFor(item, 1).includes("entity.name.function.sofistik"));
     }
   });
 
@@ -632,9 +670,9 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     await expectNoSyntaxError();
-    expect(scopeFor("(#p_z3", 0)).not.toContain("entity.name.function.sofistik");
-    expect(scopeFor("+0.36", 0)).not.toContain("entity.name.function.sofistik");
-    expect(scopeFor("[N/m]", 1)).toContain("constant.other.sofistik");
+    assert.ok(!scopeFor("(#p_z3", 0).includes("entity.name.function.sofistik"));
+    assert.ok(!scopeFor("+0.36", 0).includes("entity.name.function.sofistik"));
+    assert.ok(scopeFor("[N/m]", 1).includes("constant.other.sofistik"));
   });
 
   it("highlights complete quoted TITL values after an equals sign", async () => {
@@ -647,17 +685,17 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     await expectNoSyntaxError();
     const strings = rootNode().descendantsOfType("string");
-    expect(strings.map((node) => node.text)).toEqual([
-      '"Sum_11 G1 activating new"',
-      "'Sum_12 G2 activating old'",
-    ]);
+    assert.deepEqual(
+      strings.map((node) => node.text),
+      ['"Sum_11 G1 activating new"', "'Sum_12 G2 activating old'"],
+    );
 
     for (const [value, expectedScope] of [
       ['"Sum_11 G1 activating new"', "string.double.sofistik"],
       ["'Sum_12 G2 activating old'", "string.single.sofistik"],
     ]) {
       for (const offset of [0, 1, value.length - 1]) {
-        expect(scopeFor(value, offset)).toContain(expectedScope);
+        assert.ok(scopeFor(value, offset).includes(expectedScope));
       }
     }
   });
@@ -673,10 +711,10 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     await expectNoSyntaxError();
-    expect(scopeFor("'Literal0'", 1)).toContain("string.single.sofistik");
-    expect(scopeFor("'Literal1'", 1)).toContain("string.single.sofistik");
-    expect(scopeFor("P+", 1)).toContain("entity.name.function.sofistik");
-    expect(scopeFor("P-", 1)).toContain("entity.name.function.sofistik");
+    assert.ok(scopeFor("'Literal0'", 1).includes("string.single.sofistik"));
+    assert.ok(scopeFor("'Literal1'", 1).includes("string.single.sofistik"));
+    assert.ok(scopeFor("P+", 1).includes("entity.name.function.sofistik"));
+    assert.ok(scopeFor("P-", 1).includes("entity.name.function.sofistik"));
   });
 
   it("highlights record terminators but not semicolons inside strings or comments", async () => {
@@ -692,18 +730,18 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     const stringScope = scopeAtIndex(source.indexOf("a;b") + 1);
     const commentScope = scopeAtIndex(source.indexOf("; remains"));
 
-    expect(terminatorScope).toContain("punctuation.terminator.record.sofistik");
-    expect(stringScope).toContain("string.single.sofistik");
-    expect(stringScope).not.toContain("punctuation.terminator.record.sofistik");
-    expect(commentScope).toContain("comment.line.sofistik");
-    expect(commentScope).not.toContain("punctuation.terminator.record.sofistik");
+    assert.ok(terminatorScope.includes("punctuation.terminator.record.sofistik"));
+    assert.ok(stringScope.includes("string.single.sofistik"));
+    assert.ok(!stringScope.includes("punctuation.terminator.record.sofistik"));
+    assert.ok(commentScope.includes("comment.line.sofistik"));
+    assert.ok(!commentScope.includes("punctuation.terminator.record.sofistik"));
   });
 
   it("highlights continuation comments", async () => {
     await setUp("+PROG AQUA\nHEAD first $$ continued note\nEND\n");
 
     await expectNoSyntaxError();
-    expect(scopeFor("$$ continued note", 1)).toContain("comment.line.sofistik");
+    assert.ok(scopeFor("$$ continued note", 1).includes("comment.line.sofistik"));
   });
 
   it("highlights SYS inside and outside a flat preprocessor condition", async () => {
@@ -712,23 +750,23 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     await expectNoSyntaxError();
-    expect(rootNode().descendantsOfType("sys_statement").length).toBe(2);
-    expect(scopeFor("#IF", 1)).toContain("entity.name.section.sofistik");
-    expect(scopeFor("#copy_enabled", 1)).toContain("variable.other.sofistik");
-    expect(scopeFor("+SYS", 1)).toContain("support.class.sofistik");
-    expect(scopeFor('SYS wait copy "outside.dat"', 1)).toContain("support.class.sofistik");
-    expect(scopeFor("'inside.dat'", 1)).toContain("string.single.sofistik");
-    expect(scopeFor('"outside.dat"', 1)).toContain("string.double.sofistik");
+    assert.equal(rootNode().descendantsOfType("sys_statement").length, 2);
+    assert.ok(scopeFor("#IF", 1).includes("entity.name.section.sofistik"));
+    assert.ok(scopeFor("#copy_enabled", 1).includes("variable.other.sofistik"));
+    assert.ok(scopeFor("+SYS", 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor('SYS wait copy "outside.dat"', 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor("'inside.dat'", 1).includes("string.single.sofistik"));
+    assert.ok(scopeFor('"outside.dat"', 1).includes("string.double.sofistik"));
   });
 
   it("highlights an APPLY sigil and its interpolated string argument", async () => {
     await setUp('+APPLY "$(project)_csm.dat"\n');
 
     await expectNoSyntaxError();
-    expect(rootNode().descendantsOfType("apply_statement").length).toBe(1);
-    expect(scopeFor("+APPLY", 1)).toContain("support.class.sofistik");
-    expect(scopeFor('"$(project)_csm.dat"', 0)).toContain("string.double.sofistik");
-    expect(scopeFor("$(project)", 2)).toContain("variable.other.sofistik");
+    assert.equal(rootNode().descendantsOfType("apply_statement").length, 1);
+    assert.ok(scopeFor("+APPLY", 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor('"$(project)_csm.dat"', 0).includes("string.double.sofistik"));
+    assert.ok(scopeFor("$(project)", 2).includes("variable.other.sofistik"));
   });
 
   it("highlights SYS command text without interpreting shell characters as CADINP", async () => {
@@ -739,31 +777,32 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     await expectNoSyntaxError();
-    expect(rootNode().descendantsOfType("sys_statement").length).toBe(2);
-    expect(
+    assert.equal(rootNode().descendantsOfType("sys_statement").length, 2);
+    assert.deepEqual(
       rootNode()
         .descendantsOfType("comment")
         .map((node) => node.text),
-    ).toEqual(["$ Clean file folder:"]);
+      ["$ Clean file folder:"],
+    );
     for (const text of ["del", "$d?", "NODE", "123", "#shell", "!literal", "//literal", "done"]) {
       const scope = scopeFor(text);
-      expect(scope).toContain("string.unquoted.sofistik");
-      expect(scope).not.toContain("comment.line.sofistik");
-      expect(scope).not.toContain("constant.numeric.sofistik");
+      assert.ok(scope.includes("string.unquoted.sofistik"));
+      assert.ok(!scope.includes("comment.line.sofistik"));
+      assert.ok(!scope.includes("constant.numeric.sofistik"));
     }
-    expect(scopeFor("+sys", 1)).toContain("support.class.sofistik");
-    expect(scopeFor("*SYS", 1)).toContain("support.class.sofistik");
-    expect(scopeFor("$(project)", 2)).toContain("variable.other.sofistik");
+    assert.ok(scopeFor("+sys", 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor("*SYS", 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor("$(project)", 2).includes("variable.other.sofistik"));
   });
 
   it("highlights an unquoted APPLY filename while retaining its trailing comment", async () => {
     await setUp("+APPLY $(project)_csm.dat $ generated input\n");
 
     await expectNoSyntaxError();
-    expect(scopeFor("+APPLY", 1)).toContain("support.class.sofistik");
-    expect(scopeFor("_csm.dat")).toContain("string.unquoted.sofistik");
-    expect(scopeFor("$(project)", 2)).toContain("variable.other.sofistik");
-    expect(scopeFor("$ generated input", 1)).toContain("comment.line.sofistik");
+    assert.ok(scopeFor("+APPLY", 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor("_csm.dat").includes("string.unquoted.sofistik"));
+    assert.ok(scopeFor("$(project)", 2).includes("variable.other.sofistik"));
+    assert.ok(scopeFor("$ generated input", 1).includes("comment.line.sofistik"));
   });
 
   it("highlights dollar variables but leaves bare hash names literal inside strings", async () => {
@@ -776,12 +815,12 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     await expectNoSyntaxError();
-    expect(scopeFor("$(asetxt1)", 2)).toContain("variable.other.sofistik");
-    expect(scopeFor("$(asetxt2)", 2)).toContain("variable.other.sofistik");
-    expect(scopeFor('"$(asetxt1)"', 0)).toContain("string.double.sofistik");
-    expect(scopeFor("'$(asetxt2)'", 0)).toContain("string.single.sofistik");
-    expect(scopeFor('"#plain"', 1)).toContain("string.double.sofistik");
-    expect(scopeFor('"#plain"', 1)).not.toContain("variable.other.sofistik");
+    assert.ok(scopeFor("$(asetxt1)", 2).includes("variable.other.sofistik"));
+    assert.ok(scopeFor("$(asetxt2)", 2).includes("variable.other.sofistik"));
+    assert.ok(scopeFor('"$(asetxt1)"', 0).includes("string.double.sofistik"));
+    assert.ok(scopeFor("'$(asetxt2)'", 0).includes("string.single.sofistik"));
+    assert.ok(scopeFor('"#plain"', 1).includes("string.double.sofistik"));
+    assert.ok(!scopeFor('"#plain"', 1).includes("variable.other.sofistik"));
   });
 
   it("highlights the whole formatted value as a variable inside a quoted label", async () => {
@@ -790,20 +829,19 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
     await expectNoSyntaxError();
     const values = rootNode().descendantsOfType("formatted_value");
-    expect(values.map((node) => node.text)).toEqual([
-      "#(#i+1)",
-      "#(R1,9.1)",
-      "#(SQR(#a(#i+2)*1.5E-3), 8.3)",
-    ]);
+    assert.deepEqual(
+      values.map((node) => node.text),
+      ["#(#i+1)", "#(R1,9.1)", "#(SQR(#a(#i+2)*1.5E-3), 8.3)"],
+    );
     for (const value of values) {
       for (let offset = 0; offset < value.text.length; offset++) {
-        expect(scopeForNode(value, offset)).toContain("variable.other.sofistik");
+        assert.ok(scopeForNode(value, offset).includes("variable.other.sofistik"));
       }
     }
-    expect(scopeFor("'C", 1)).toContain("string.single.sofistik");
-    expect(scopeFor("'C", 1)).not.toContain("variable.other.sofistik");
-    expect(scopeFor('B"')).toContain("string.double.sofistik");
-    expect(scopeFor('B"')).not.toContain("variable.other.sofistik");
+    assert.ok(scopeFor("'C", 1).includes("string.single.sofistik"));
+    assert.ok(!scopeFor("'C", 1).includes("variable.other.sofistik"));
+    assert.ok(scopeFor('B"').includes("string.double.sofistik"));
+    assert.ok(!scopeFor('B"').includes("variable.other.sofistik"));
   });
 
   it("keeps closed quotes and following record arguments separate from incomplete substitutions", async () => {
@@ -813,32 +851,30 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       editor.setText(`+PROG AQUA\nHEAD ${value} outside 7 (1); HEAD next\nEND\n`);
       await expectNoSyntaxError();
       const root = rootNode();
-      expect(root.descendantsOfType("dollar_variable")).toEqual([]);
-      expect(root.descendantsOfType("unterminated_string")).toEqual([]);
-      expect(root.descendantsOfType("command_name").map((node) => node.text)).toEqual([
-        "HEAD",
-        "HEAD",
-      ]);
+      assert.deepEqual(root.descendantsOfType("dollar_variable"), []);
+      assert.deepEqual(root.descendantsOfType("unterminated_string"), []);
+      assert.deepEqual(
+        root.descendantsOfType("command_name").map((node) => node.text),
+        ["HEAD", "HEAD"],
+      );
       const record = root.descendantsOfType("command")[0].childForFieldName("record");
-      expect(record.namedChildren.map((node) => node.type)).toEqual([
-        "string",
-        "bare_value",
-        "number",
-        "parenthesized_expression",
-      ]);
+      assert.deepEqual(
+        record.namedChildren.map((node) => node.type),
+        ["string", "bare_value", "number", "parenthesized_expression"],
+      );
       const string = record.namedChild(0);
-      expect(string.text).toBe(value);
-      expect(string.startPosition.column).toBe(5);
-      expect(string.endPosition.column).toBe(5 + value.length);
+      assert.equal(string.text, value);
+      assert.equal(string.startPosition.column, 5);
+      assert.equal(string.endPosition.column, 5 + value.length);
       const scope = quote === "'" ? "string.single.sofistik" : "string.double.sofistik";
-      expect(scopeFor(value, value.length - 1)).toContain(scope);
-      expect(scopeFor("$(missing", 2)).toContain(scope);
-      expect(scopeFor("$(missing", 2)).not.toContain("variable.other.sofistik");
-      expect(scopeFor("outside", 1)).not.toContain("string.");
-      expect(scopeFor("outside", 1)).not.toContain("variable.other.sofistik");
-      expect(scopeFor("7")).toContain("constant.numeric.sofistik");
-      expect(scopeFor(";")).toContain("punctuation.terminator.record.sofistik");
-      expect(scopeFor(";")).not.toContain("string.");
+      assert.ok(scopeFor(value, value.length - 1).includes(scope));
+      assert.ok(scopeFor("$(missing", 2).includes(scope));
+      assert.ok(!scopeFor("$(missing", 2).includes("variable.other.sofistik"));
+      assert.ok(!scopeFor("outside", 1).includes("string."));
+      assert.ok(!scopeFor("outside", 1).includes("variable.other.sofistik"));
+      assert.ok(scopeFor("7").includes("constant.numeric.sofistik"));
+      assert.ok(scopeFor(";").includes("punctuation.terminator.record.sofistik"));
+      assert.ok(!scopeFor(";").includes("string."));
     }
   });
 
@@ -849,21 +885,23 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       const value = `${quote}cost ${quote}${quote}quoted${quote}${quote} ${substitution}${quote}`;
       editor.setText(`+PROG AQUA\nHEAD ${value} outside\nEND\n`);
       await expectNoSyntaxError();
-      expect(
+      assert.deepEqual(
         rootNode()
           .descendantsOfType("string")
           .map((node) => node.text),
-      ).toEqual([value]);
-      expect(
+        [value],
+      );
+      assert.deepEqual(
         rootNode()
           .descendantsOfType("dollar_variable")
           .map((node) => node.text),
-      ).toEqual([substitution]);
+        [substitution],
+      );
       const scope = quote === "'" ? "string.single.sofistik" : "string.double.sofistik";
-      expect(scopeFor(value, value.length - 1)).toContain(scope);
-      expect(scopeFor("quoted", 1)).toContain(scope);
-      expect(scopeFor(substitution, 2)).toContain("variable.other.sofistik");
-      expect(scopeFor("outside", 1)).not.toContain("string.");
+      assert.ok(scopeFor(value, value.length - 1).includes(scope));
+      assert.ok(scopeFor("quoted", 1).includes(scope));
+      assert.ok(scopeFor(substitution, 2).includes("variable.other.sofistik"));
+      assert.ok(!scopeFor("outside", 1).includes("string."));
     }
   });
 
@@ -884,38 +922,42 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
         await expectNoSyntaxError();
       };
       await replace(editor.getText().indexOf(")"), 1, "");
-      expect(rootNode().descendantsOfType("dollar_variable")).toEqual([]);
-      expect(rootNode().descendantsOfType("unterminated_string")).toEqual([]);
-      expect(scopeFor("$(NAME", 2)).not.toContain("variable.other.sofistik");
-      expect(scopeFor("outside", 1)).not.toContain("string.");
+      assert.deepEqual(rootNode().descendantsOfType("dollar_variable"), []);
+      assert.deepEqual(rootNode().descendantsOfType("unterminated_string"), []);
+      assert.ok(!scopeFor("$(NAME", 2).includes("variable.other.sofistik"));
+      assert.ok(!scopeFor("outside", 1).includes("string."));
 
       let end = editor.getText().indexOf(`${quote} outside`);
       await replace(end, 1, "");
-      expect(rootNode().descendantsOfType("unterminated_string").length).toBe(1);
-      expect(scopeFor("outside", 1)).toContain(
-        quote === "'" ? "string.single.sofistik" : "string.double.sofistik",
+      assert.equal(rootNode().descendantsOfType("unterminated_string").length, 1);
+      assert.ok(
+        scopeFor("outside", 1).includes(
+          quote === "'" ? "string.single.sofistik" : "string.double.sofistik",
+        ),
       );
       await replace(end, 0, quote);
-      expect(rootNode().descendantsOfType("unterminated_string")).toEqual([]);
-      expect(scopeFor("outside", 1)).not.toContain("string.");
+      assert.deepEqual(rootNode().descendantsOfType("unterminated_string"), []);
+      assert.ok(!scopeFor("outside", 1).includes("string."));
 
       end = editor.getText().indexOf(`${quote} outside`);
       await replace(end, 0, `${quote}${quote}`);
       end = editor.getText().indexOf(`${quote} outside`);
       await replace(end, 0, ")");
-      expect(
+      assert.deepEqual(
         rootNode()
           .descendantsOfType("dollar_variable")
           .map((node) => node.text),
-      ).toEqual([`$(NAME${quote}${quote})`]);
-      expect(scopeFor("$(NAME", 2)).toContain("variable.other.sofistik");
-      expect(scopeFor("outside", 1)).not.toContain("string.");
-      expect(scopeFor("7")).toContain("constant.numeric.sofistik");
-      expect(
+        [`$(NAME${quote}${quote})`],
+      );
+      assert.ok(scopeFor("$(NAME", 2).includes("variable.other.sofistik"));
+      assert.ok(!scopeFor("outside", 1).includes("string."));
+      assert.ok(scopeFor("7").includes("constant.numeric.sofistik"));
+      assert.deepEqual(
         rootNode()
           .descendantsOfType("parenthesized_expression")
           .map((node) => node.text),
-      ).toEqual(["(1)"]);
+        ["(1)"],
+      );
     }
   });
 
@@ -923,33 +965,33 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     await setUp("+PROG CSM\nGRP (24001 24000+#idt 1) ICS1 11 PHIF 0\nEND\n");
 
     await expectNoSyntaxError();
-    expect(rootNode().descendantsOfType("sequence_generator").length).toBe(1);
-    expect(scopeFor("#idt", 1)).toContain("variable.other.sofistik");
+    assert.equal(rootNode().descendantsOfType("sequence_generator").length, 1);
+    assert.ok(scopeFor("#idt", 1).includes("variable.other.sofistik"));
     for (const literal of ["(24001", "24000+#idt", "1)"]) {
       const scope = scopeFor(literal, literal.startsWith("(") ? 1 : 0);
-      expect(scope).not.toContain("constant.numeric.sofistik");
-      expect(scope).not.toContain("entity.name.function.sofistik");
+      assert.ok(!scope.includes("constant.numeric.sofistik"));
+      assert.ok(!scope.includes("entity.name.function.sofistik"));
     }
   });
 
   it("highlights variables and quoted strings on the right side of a definition", async () => {
     await setUp("#DEFINE macro = poin qgrp 'PP' type pg p #Q_w x #x y #y ! note\n");
 
-    expect(scopeFor("#DEFINE", 1)).toContain("entity.name.section.sofistik");
-    expect(scopeFor("macro", 1)).toContain("string.other.sofistik");
+    assert.ok(scopeFor("#DEFINE", 1).includes("entity.name.section.sofistik"));
+    assert.ok(scopeFor("macro", 1).includes("string.other.sofistik"));
     for (const value of ["#Q_w", "#x", "#y"]) {
-      expect(scopeFor(value, 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeFor(value, 1).includes("variable.other.sofistik"));
     }
-    expect(scopeFor("'PP'", 1)).toContain("string.single.sofistik");
+    assert.ok(scopeFor("'PP'", 1).includes("string.single.sofistik"));
     for (const value of ["poin", "qgrp", "type", "pg"]) {
       const scope = scopeFor(value, 1);
-      expect(scope).not.toContain("entity.name.function.sofistik");
-      expect(scope).not.toContain("string.");
-      expect(scope).not.toContain("variable.other.sofistik");
-      expect(scope).not.toContain("constant.numeric.sofistik");
-      expect(scope).not.toContain("constant.other.sofistik");
+      assert.ok(!scope.includes("entity.name.function.sofistik"));
+      assert.ok(!scope.includes("string."));
+      assert.ok(!scope.includes("variable.other.sofistik"));
+      assert.ok(!scope.includes("constant.numeric.sofistik"));
+      assert.ok(!scope.includes("constant.other.sofistik"));
     }
-    expect(scopeFor("! note", 1)).toContain("comment.line.sofistik");
+    assert.ok(scopeFor("! note", 1).includes("comment.line.sofistik"));
   });
 
   it("ends empty inline DEFINE values before following directives and records", async () => {
@@ -969,30 +1011,30 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
         await expectNoSyntaxError();
         const root = rootNode();
         const definitions = root.descendantsOfType("preprocessor_define_statement");
-        expect(definitions.map((node) => node.childForFieldName("name").text)).toEqual([
-          "asetxt1",
-          "asetxt2",
-          "empty_command",
-          "empty_eof",
-        ]);
+        assert.deepEqual(
+          definitions.map((node) => node.childForFieldName("name").text),
+          ["asetxt1", "asetxt2", "empty_command", "empty_eof"],
+        );
         for (const definition of definitions) {
           const value = definition.childForFieldName("value");
-          expect(value.text.trim()).toBe("=");
-          expect(value.startPosition.row).toBe(definition.startPosition.row);
-          expect(value.endPosition.row).toBe(definition.startPosition.row);
-          expect(scopeForNode(definition.childForFieldName("keyword"), 1)).toContain(
-            "entity.name.section.sofistik",
+          assert.equal(value.text.trim(), "=");
+          assert.equal(value.startPosition.row, definition.startPosition.row);
+          assert.equal(value.endPosition.row, definition.startPosition.row);
+          assert.ok(
+            scopeForNode(definition.childForFieldName("keyword"), 1).includes(
+              "entity.name.section.sofistik",
+            ),
           );
-          expect(scopeForNode(definition.childForFieldName("name"), 1)).toContain(
-            "string.other.sofistik",
+          assert.ok(
+            scopeForNode(definition.childForFieldName("name"), 1).includes("string.other.sofistik"),
           );
         }
-        expect(root.descendantsOfType("program").length).toBe(1);
-        expect(scopeFor("#include", 1)).toContain("entity.name.section.sofistik");
-        expect(scopeFor("input.inc", 1)).toContain("string.other.sofistik");
-        expect(scopeFor("+PROG", 1)).toContain("support.class.sofistik");
-        expect(scopeFor("STO#saved", 1)).toContain("keyword.control.sofistik");
-        expect(scopeFor("#saved", 1)).toContain("variable.other.sofistik");
+        assert.equal(root.descendantsOfType("program").length, 1);
+        assert.ok(scopeFor("#include", 1).includes("entity.name.section.sofistik"));
+        assert.ok(scopeFor("input.inc", 1).includes("string.other.sofistik"));
+        assert.ok(scopeFor("+PROG", 1).includes("support.class.sofistik"));
+        assert.ok(scopeFor("STO#saved", 1).includes("keyword.control.sofistik"));
+        assert.ok(scopeFor("#saved", 1).includes("variable.other.sofistik"));
       }
     }
   });
@@ -1011,24 +1053,26 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       );
       await expectNoSyntaxError();
       const definitions = rootNode().descendantsOfType("preprocessor_define_statement");
-      expect(definitions.map((node) => node.childForFieldName("name").text)).toEqual([
-        "asetxt1",
-        "asetxt2",
-      ]);
-      expect(definitions[0].childForFieldName("value").text.trim()).toBe(`=${value}`.trim());
-      expect(definitions[1].childForFieldName("value").text.trim()).toBe("=");
+      assert.deepEqual(
+        definitions.map((node) => node.childForFieldName("name").text),
+        ["asetxt1", "asetxt2"],
+      );
+      assert.equal(definitions[0].childForFieldName("value").text.trim(), `=${value}`.trim());
+      assert.equal(definitions[1].childForFieldName("value").text.trim(), "=");
       for (const definition of definitions) {
-        expect(scopeForNode(definition.childForFieldName("keyword"), 1)).toContain(
-          "entity.name.section.sofistik",
+        assert.ok(
+          scopeForNode(definition.childForFieldName("keyword"), 1).includes(
+            "entity.name.section.sofistik",
+          ),
         );
-        expect(scopeForNode(definition.childForFieldName("name"), 1)).toContain(
-          "string.other.sofistik",
+        assert.ok(
+          scopeForNode(definition.childForFieldName("name"), 1).includes("string.other.sofistik"),
         );
       }
-      expect(scopeFor("STO#saved", 1)).toContain("keyword.control.sofistik");
-      expect(scopeFor("#saved", 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeFor("STO#saved", 1).includes("keyword.control.sofistik"));
+      assert.ok(scopeFor("#saved", 1).includes("variable.other.sofistik"));
       if (value.includes("restored")) {
-        expect(scopeFor("'restored'", 1)).toContain("string.single.sofistik");
+        assert.ok(scopeFor("'restored'", 1).includes("string.single.sofistik"));
       }
     }
   });
@@ -1044,22 +1088,28 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     const root = rootNode();
-    expect(root.hasError).toBe(false);
+    assert.equal(root.hasError, false);
     const defineNames = root.descendantsOfType("preprocessor_name");
-    expect(defineNames.map((node) => node.text)).toEqual(["ella-dyn-t.1-1", "ella-linf-t.1"]);
+    assert.deepEqual(
+      defineNames.map((node) => node.text),
+      ["ella-dyn-t.1-1", "ella-linf-t.1"],
+    );
     for (const name of defineNames) {
-      expect(scopeForNode(name, name.text.indexOf(".") + 1)).toContain("string.other.sofistik");
+      assert.ok(scopeForNode(name, name.text.indexOf(".") + 1).includes("string.other.sofistik"));
     }
 
     const variables = root.descendantsOfType("hash_variable");
-    expect(variables.map((node) => node.text)).toEqual(["#plain", "#other"]);
+    assert.deepEqual(
+      variables.map((node) => node.text),
+      ["#plain", "#other"],
+    );
     for (const variable of variables) {
-      expect(scopeForNode(variable, 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeForNode(variable, 1).includes("variable.other.sofistik"));
     }
     for (const suffix of root
       .descendantsOfType("bare_value")
       .filter((node) => node.text === ".name")) {
-      expect(scopeForNode(suffix, 1)).not.toContain("variable.other.sofistik");
+      assert.ok(!scopeForNode(suffix, 1).includes("variable.other.sofistik"));
     }
   });
 
@@ -1067,23 +1117,26 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     await setUp("+PROG TEMPLATE\nGRP2 1\nasdasdasdas 2\nTEST OPT1 1\nEND\n");
 
     const root = rootNode();
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("invalid_command").map((node) => node.text)).toEqual([
-      "GRP2",
-      "asdasdasdas",
-    ]);
-    expect(root.descendantsOfType("command_name").map((node) => node.text)).toEqual(["TEST"]);
-    expect(scopeFor("GRP2", 1)).not.toContain("keyword.control.sofistik");
-    expect(scopeFor("asdasdasdas", 1)).not.toContain("keyword.control.sofistik");
-    expect(scopeFor("TEST", 1)).toContain("keyword.control.sofistik");
+    assert.equal(root.hasError, false);
+    assert.deepEqual(
+      root.descendantsOfType("invalid_command").map((node) => node.text),
+      ["GRP2", "asdasdasdas"],
+    );
+    assert.deepEqual(
+      root.descendantsOfType("command_name").map((node) => node.text),
+      ["TEST"],
+    );
+    assert.ok(!scopeFor("GRP2", 1).includes("keyword.control.sofistik"));
+    assert.ok(!scopeFor("asdasdasdas", 1).includes("keyword.control.sofistik"));
+    assert.ok(scopeFor("TEST", 1).includes("keyword.control.sofistik"));
   });
 
   it("highlights a dollar variable on the right side of a definition", async () => {
     await setUp("#DEFINE project = $(probase)\n");
 
-    expect(scopeFor("project", 1)).toContain("string.other.sofistik");
-    expect(scopeFor("$(probase)", 2)).toContain("variable.other.sofistik");
-    expect(scopeFor(" = ", 1)).not.toContain("keyword.operator.sofistik");
+    assert.ok(scopeFor("project", 1).includes("string.other.sofistik"));
+    assert.ok(scopeFor("$(probase)", 2).includes("variable.other.sofistik"));
+    assert.ok(!scopeFor(" = ", 1).includes("keyword.operator.sofistik"));
   });
 
   it("highlights the closing parenthesis of a nested DEFINE substitution", async () => {
@@ -1093,12 +1146,13 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     editor.getBuffer().insert([0, line.length - 1], ")");
     await expectNoSyntaxError();
 
-    expect(scopeFor(variable, variable.length - 1)).toContain("variable.other.sofistik");
-    expect(
+    assert.ok(scopeFor(variable, variable.length - 1).includes("variable.other.sofistik"));
+    assert.deepEqual(
       rootNode()
         .descendantsOfType("dollar_variable")
         .map((node) => node.text),
-    ).toEqual([variable]);
+      [variable],
+    );
   });
 
   it("highlights variables in DEFINE bodies before the first program", async () => {
@@ -1112,12 +1166,15 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     const root = rootNode();
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("unscoped_record").length).toBe(4);
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("unscoped_record").length, 4);
     const variables = root.descendantsOfType("dollar_variable");
-    expect(variables.map((node) => node.text)).toEqual(Array(4).fill("$(lanes-props)"));
+    assert.deepEqual(
+      variables.map((node) => node.text),
+      Array(4).fill("$(lanes-props)"),
+    );
     for (const variable of variables) {
-      expect(scopeForNode(variable, 2)).toContain("variable.other.sofistik");
+      assert.ok(scopeForNode(variable, 2).includes("variable.other.sofistik"));
     }
   });
 
@@ -1126,51 +1183,52 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       '#INCLUDE maxima-supp\n#INCLUDE "$(project).dat"\n#INCLUDE $(include_path)\n#INCLUDE #i_results\n',
     );
 
-    expect(scopeFor("maxima-supp", 1)).toContain("string.other.sofistik");
-    expect(scopeFor('"$(project).dat"', 1)).toContain("string.other.sofistik");
-    expect(scopeFor("$(include_path)", 2)).toContain("variable.other.sofistik");
-    expect(scopeFor("#i_results", 1)).toContain("variable.other.sofistik");
+    assert.ok(scopeFor("maxima-supp", 1).includes("string.other.sofistik"));
+    assert.ok(scopeFor('"$(project).dat"', 1).includes("string.other.sofistik"));
+    assert.ok(scopeFor("$(include_path)", 2).includes("variable.other.sofistik"));
+    assert.ok(scopeFor("#i_results", 1).includes("variable.other.sofistik"));
   });
 
   it("preserves a trailing comment after a flat definition value", async () => {
     await setUp("#DEFINE no = 119 ! only vertical live\n");
 
     await expectNoSyntaxError();
-    expect(scopeFor("no", 1)).toContain("string.other.sofistik");
-    expect(scopeFor("119", 1)).not.toContain("constant.numeric.sofistik");
-    expect(scopeFor("119", 1)).not.toContain("entity.name.function.sofistik");
-    expect(scopeFor("! only vertical live", 1)).toContain("comment.line.sofistik");
+    assert.ok(scopeFor("no", 1).includes("string.other.sofistik"));
+    assert.ok(!scopeFor("119", 1).includes("constant.numeric.sofistik"));
+    assert.ok(!scopeFor("119", 1).includes("entity.name.function.sofistik"));
+    assert.ok(scopeFor("! only vertical live", 1).includes("comment.line.sofistik"));
   });
 
   it("keeps preprocessor conditionals flat and their bodies in module scope", async () => {
     await setUp(FLAT_PREPROCESSOR_FIXTURE);
 
     await expectNoSyntaxError();
-    expect(
+    assert.deepEqual(
       rootNode()
         .descendantsOfType("preprocessor_keyword")
         .map((node) => node.text.toUpperCase()),
-    ).toEqual(["#IF", "#ELSEIF", "#ELSE", "#ENDIF"]);
+      ["#IF", "#ELSEIF", "#ELSE", "#ENDIF"],
+    );
 
     for (const keyword of ["#IF", "#ELSEIF", "#ELSE", "#ENDIF"]) {
-      expect(scopeFor(keyword, 1)).toContain("entity.name.section.sofistik");
+      assert.ok(scopeFor(keyword, 1).includes("entity.name.section.sofistik"));
     }
 
     for (const condition of ["#first_condition", "$(alternate)"]) {
       const scope = scopeFor(condition, 1);
-      expect(scope).toContain("variable.other.sofistik");
-      expect(scope).not.toContain("entity.name.function.sofistik");
-      expect(scope).not.toContain("string.other.sofistik");
+      assert.ok(scope.includes("variable.other.sofistik"));
+      assert.ok(!scope.includes("entity.name.function.sofistik"));
+      assert.ok(!scope.includes("string.other.sofistik"));
     }
 
     for (const command of ["NODE 1", "NODE 2", "NODE 3"]) {
-      expect(scopeFor(command, 1)).toContain("keyword.control.sofistik");
+      assert.ok(scopeFor(command, 1).includes("keyword.control.sofistik"));
     }
     for (const item of ["X #first_x", "X #alternate_x", "X #fallback_x"]) {
-      expect(scopeFor(item)).toContain("entity.name.function.sofistik");
+      assert.ok(scopeFor(item).includes("entity.name.function.sofistik"));
     }
     for (const variable of ["#first_x", "#alternate_x", "#fallback_x"]) {
-      expect(scopeFor(variable, 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeFor(variable, 1).includes("variable.other.sofistik"));
     }
   });
 
@@ -1178,43 +1236,55 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     await setUp(REGRESSION_FIXTURE);
 
     const root = rootNode();
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("program").length).toBe(3);
-    expect(root.descendantsOfType("commented_program_header").length).toBe(2);
-    expect(root.toString()).not.toContain("preprocessor_define_block");
-    expect(
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("program").length, 3);
+    assert.equal(root.descendantsOfType("commented_program_header").length, 2);
+    assert.ok(!root.toString().includes("preprocessor_define_block"));
+    assert.equal(
       root.descendantsOfType("ignored_text").some((node) => node.text.includes("11 Belki")),
-    ).toBe(true);
-    expect(root.descendantsOfType("sequence_generator").map((node) => node.text)).toEqual([
-      "(80 89 1)",
-    ]);
-    expect(root.descendantsOfType("hash_variable").map((node) => node.text)).toContain("#q_bk");
-    expect(root.descendantsOfType("unit").map((node) => node.text)).toContain("[N/m]");
+      true,
+    );
+    assert.deepEqual(
+      root.descendantsOfType("sequence_generator").map((node) => node.text),
+      ["(80 89 1)"],
+    );
+    assert.ok(
+      root
+        .descendantsOfType("hash_variable")
+        .map((node) => node.text)
+        .includes("#q_bk"),
+    );
+    assert.ok(
+      root
+        .descendantsOfType("unit")
+        .map((node) => node.text)
+        .includes("[N/m]"),
+    );
 
     const commandNames = root
       .descendantsOfType("command_name")
       .map((node) => node.text.toUpperCase());
-    expect(commandNames).toContain("HEAD");
-    expect(commandNames).toContain("SUPP");
+    assert.ok(commandNames.includes("HEAD"));
+    assert.ok(commandNames.includes("SUPP"));
   });
 
   it("applies stable scopes to the representative regression cases", async () => {
     await setUp(REGRESSION_FIXTURE);
 
-    expect(scopeFor("$prog sofiload", 1)).toContain("support.class.sofistik");
-    expect(scopeFor("$prog maxima", 7)).toContain("support.class.sofistik");
-    expect(scopeFor("head variables", 1)).toContain("keyword.control.sofistik");
-    expect(scopeFor("end\n\n+prog sofiload", 1)).toContain("keyword.control.sofistik");
-    expect(scopeFor("#q_bk", 1)).toContain("variable.other.sofistik");
-    expect(scopeFor("[N/m]", 1)).toContain("constant.other.sofistik");
-    expect(scopeFor("(80 89 1)", 1)).not.toContain("constant.numeric.sofistik");
-    expect(scopeFor("(80 89 1)", 1)).not.toContain("entity.name.function.sofistik");
-    expect(scopeFor("lc #lc0", 1)).toContain("keyword.control.sofistik");
-    expect(scopeFor("copy #lc0", 1)).toContain("keyword.control.sofistik");
-    expect(scopeFor("supp $(no)", 1)).toContain("keyword.control.sofistik");
-    expect(scopeFor("maxima-supp", 1)).toContain("string.other.sofistik");
-    expect(scopeFor("#enddef", 1)).toContain("entity.name.section.sofistik");
-    expect(scopeFor("11 Belki", 1)).not.toContain("invalid.illegal.sofistik");
+    assert.ok(scopeFor("$prog sofiload", 1).includes("support.class.sofistik"));
+    assert.ok(scopeFor("$prog maxima", 7).includes("support.class.sofistik"));
+    assert.ok(scopeFor("head variables", 1).includes("keyword.control.sofistik"));
+    assert.ok(scopeFor("end\n\n+prog sofiload", 1).includes("keyword.control.sofistik"));
+    assert.ok(scopeFor("#q_bk", 1).includes("variable.other.sofistik"));
+    assert.ok(scopeFor("[N/m]", 1).includes("constant.other.sofistik"));
+    assert.ok(!scopeFor("(80 89 1)", 1).includes("constant.numeric.sofistik"));
+    assert.ok(!scopeFor("(80 89 1)", 1).includes("entity.name.function.sofistik"));
+    assert.ok(scopeFor("lc #lc0", 1).includes("keyword.control.sofistik"));
+    assert.ok(scopeFor("copy #lc0", 1).includes("keyword.control.sofistik"));
+    assert.ok(scopeFor("supp $(no)", 1).includes("keyword.control.sofistik"));
+    assert.ok(scopeFor("maxima-supp", 1).includes("string.other.sofistik"));
+    assert.ok(scopeFor("#enddef", 1).includes("entity.name.section.sofistik"));
+    assert.ok(!scopeFor("11 Belki", 1).includes("invalid.illegal.sofistik"));
   });
 
   it("highlights every variable occurrence inside a parenthesized expression", async () => {
@@ -1222,23 +1292,22 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     const expression = "(#L_1)+(#L_2-#L_1+#L_0)*(#i/(#L_n-1))";
     const expressionStart = editor.getText().indexOf(expression);
-    expect(expressionStart).not.toBe(-1);
+    assert.notEqual(expressionStart, -1);
     const matches = [...expression.matchAll(/#[A-Za-z][A-Za-z0-9_]*/g)];
-    expect(matches.map((match) => match[0])).toEqual([
-      "#L_1",
-      "#L_2",
-      "#L_1",
-      "#L_0",
-      "#i",
-      "#L_n",
-    ]);
+    assert.deepEqual(
+      matches.map((match) => match[0]),
+      ["#L_1", "#L_2", "#L_1", "#L_0", "#i", "#L_n"],
+    );
 
     for (const match of matches) {
       const position = editor
         .getBuffer()
         .positionForCharacterIndex(expressionStart + match.index + 1);
-      expect(editor.scopeDescriptorForBufferPosition(position).toString()).toContain(
-        "variable.other.sofistik",
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition(position)
+          .toString()
+          .includes("variable.other.sofistik"),
       );
     }
 
@@ -1247,8 +1316,8 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
         .getBuffer()
         .positionForCharacterIndex(expressionStart + expression.indexOf(literal));
       const scope = editor.scopeDescriptorForBufferPosition(position).toString();
-      expect(scope).not.toContain("constant.numeric.sofistik");
-      expect(scope).not.toContain("entity.name.function.sofistik");
+      assert.ok(!scope.includes("constant.numeric.sofistik"));
+      assert.ok(!scope.includes("entity.name.function.sofistik"));
     }
   });
 
@@ -1266,30 +1335,35 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       ...statement.descendantsOfType("hash_variable"),
       ...statement.descendantsOfType("dollar_variable"),
     ];
-    expect(variables.map((node) => node.text)).toEqual([
-      "#POS",
-      "#L_1",
-      "#D_1",
-      "#L_2",
-      "#L_1",
-      "#D_1",
-      "#I",
-      "#L_N",
-      "$(OFFSET)",
-    ]);
+    assert.deepEqual(
+      variables.map((node) => node.text),
+      ["#POS", "#L_1", "#D_1", "#L_2", "#L_1", "#D_1", "#I", "#L_N", "$(OFFSET)"],
+    );
     for (const variable of variables) {
-      expect(editor.scopeDescriptorForBufferPosition(variable.startPosition).toString()).toContain(
-        "variable.other.sofistik",
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition(variable.startPosition)
+          .toString()
+          .includes("variable.other.sofistik"),
       );
     }
 
     const strings = statement.descendantsOfType("string");
-    expect(strings.map((node) => node.text)).toEqual(['"double"', "'single'"]);
-    expect(editor.scopeDescriptorForBufferPosition(strings[0].startPosition).toString()).toContain(
-      "string.double.sofistik",
+    assert.deepEqual(
+      strings.map((node) => node.text),
+      ['"double"', "'single'"],
     );
-    expect(editor.scopeDescriptorForBufferPosition(strings[1].startPosition).toString()).toContain(
-      "string.single.sofistik",
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition(strings[0].startPosition)
+        .toString()
+        .includes("string.double.sofistik"),
+    );
+    assert.ok(
+      editor
+        .scopeDescriptorForBufferPosition(strings[1].startPosition)
+        .toString()
+        .includes("string.single.sofistik"),
     );
 
     const expression = "#L_1+#D_1+(#L_2-#L_1-#D_1)*(#I/(#L_N-1))";
@@ -1299,10 +1373,10 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
         .getBuffer()
         .positionForCharacterIndex(expressionStart + expression.indexOf(token));
       const scope = editor.scopeDescriptorForBufferPosition(position).toString();
-      expect(scope).not.toContain("variable.other.sofistik");
-      expect(scope).not.toContain("string.");
-      expect(scope).not.toContain("keyword.operator.sofistik");
-      expect(scope).not.toContain("entity.name.function.sofistik");
+      assert.ok(!scope.includes("variable.other.sofistik"));
+      assert.ok(!scope.includes("string."));
+      assert.ok(!scope.includes("keyword.operator.sofistik"));
+      assert.ok(!scope.includes("entity.name.function.sofistik"));
     }
   });
 
@@ -1316,27 +1390,27 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     await expectNoSyntaxError();
     for (const variable of ["#outfile", "$(folder)", "#title", "$(project)"]) {
-      expect(scopeFor(variable, 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeFor(variable, 1).includes("variable.other.sofistik"));
     }
-    expect(scopeFor("'PP'", 1)).toContain("string.single.sofistik");
-    expect(scopeFor('"double"', 1)).toContain("string.double.sofistik");
-    expect(scopeFor("'single'", 1)).toContain("string.single.sofistik");
-    expect(scopeFor("plain", 1)).toContain("string.unquoted.sofistik");
-    expect(scopeFor("<TEXT", 1)).toContain("support.function.sofistik");
-    expect(scopeFor(">\nplain", 0)).toContain("support.function.sofistik");
-    expect(scopeFor("<\\TEXT>", 1)).toContain("support.function.sofistik");
+    assert.ok(scopeFor("'PP'", 1).includes("string.single.sofistik"));
+    assert.ok(scopeFor('"double"', 1).includes("string.double.sofistik"));
+    assert.ok(scopeFor("'single'", 1).includes("string.single.sofistik"));
+    assert.ok(scopeFor("plain", 1).includes("string.unquoted.sofistik"));
+    assert.ok(scopeFor("<TEXT", 1).includes("support.function.sofistik"));
+    assert.ok(scopeFor(">\nplain", 0).includes("support.function.sofistik"));
+    assert.ok(scopeFor("<\\TEXT>", 1).includes("support.function.sofistik"));
   });
 
   it("highlights variables but not operators in a flat preprocessor condition", async () => {
     await setUp("#IF $(project)<>$(probase)\n#ENDIF\n");
 
     for (const variable of ["$(project)", "$(probase)"]) {
-      expect(scopeFor(variable, 2)).toContain("variable.other.sofistik");
+      assert.ok(scopeFor(variable, 2).includes("variable.other.sofistik"));
     }
     const operatorScope = scopeFor("<>", 0);
-    expect(operatorScope).not.toContain("keyword.operator.sofistik");
-    expect(operatorScope).not.toContain("constant.numeric.sofistik");
-    expect(operatorScope).not.toContain("entity.name.function.sofistik");
+    assert.ok(!operatorScope.includes("keyword.operator.sofistik"));
+    assert.ok(!operatorScope.includes("constant.numeric.sofistik"));
+    assert.ok(!operatorScope.includes("entity.name.function.sofistik"));
   });
 
   it("keeps every command in an AQB definition after END in module scope", async () => {
@@ -1344,10 +1418,16 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     await expectNoSyntaxError();
     const commands = rootNode().descendantsOfType("command_name");
-    expect(commands.map((node) => node.text.toUpperCase())).toEqual(["LC", "LC", "LC"]);
+    assert.deepEqual(
+      commands.map((node) => node.text.toUpperCase()),
+      ["LC", "LC", "LC"],
+    );
     for (const command of commands) {
-      expect(editor.scopeDescriptorForBufferPosition(command.startPosition).toString()).toContain(
-        "keyword.control.sofistik",
+      assert.ok(
+        editor
+          .scopeDescriptorForBufferPosition(command.startPosition)
+          .toString()
+          .includes("keyword.control.sofistik"),
       );
     }
   });
@@ -1367,19 +1447,19 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     for (const [type, text, expectedScope] of expected) {
       const node = root.descendantsOfType(type).find((candidate) => candidate.text === text);
-      expect(node).toBeDefined();
+      assert.notEqual(node, undefined);
       for (const offset of [0, 1, text.length - 1]) {
         const scope = scopeForNode(node, offset);
-        expect(scope).toContain(expectedScope);
-        expect(scope).not.toContain("invalid.illegal.sofistik");
+        assert.ok(scope.includes(expectedScope));
+        assert.ok(!scope.includes("invalid.illegal.sofistik"));
       }
     }
 
     for (const variable of ["$(one)", "$(two)"]) {
-      expect(scopeFor(variable, 2)).toContain("variable.other.sofistik");
+      assert.ok(scopeFor(variable, 2).includes("variable.other.sofistik"));
     }
     for (const bareValue of ["BAUMANN'S", "f'=", "tent'"]) {
-      expect(scopeFor(bareValue, 1)).not.toContain("string.");
+      assert.ok(!scopeFor(bareValue, 1).includes("string."));
     }
   });
 
@@ -1388,81 +1468,94 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     const root = rootNode();
     const cdbStatements = root.descendantsOfType("cdb_statement");
-    expect(cdbStatements.map((statement) => statement.childForFieldName("keyword").text)).toEqual([
-      "@KEY",
-      "@CDB",
-    ]);
+    assert.deepEqual(
+      cdbStatements.map((statement) => statement.childForFieldName("keyword").text),
+      ["@KEY", "@CDB"],
+    );
     for (const statement of cdbStatements) {
-      expect(scopeForNode(statement.childForFieldName("keyword"), 1)).toContain(
-        "keyword.control.sofistik",
+      assert.ok(
+        scopeForNode(statement.childForFieldName("keyword"), 1).includes(
+          "keyword.control.sofistik",
+        ),
       );
     }
 
     const references = root.descendantsOfType("at_reference");
-    expect(references.map((node) => node.text)).toEqual(["@name", "@1", "@-2", "@(#A+1)"]);
+    assert.deepEqual(
+      references.map((node) => node.text),
+      ["@name", "@1", "@-2", "@(#A+1)"],
+    );
     for (const reference of references) {
-      expect(scopeForNode(reference, 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeForNode(reference, 1).includes("variable.other.sofistik"));
     }
 
     const invalidReference = root.descendantsOfType("invalid_at_reference")[0];
-    expect(invalidReference.text).toBe("@???");
-    expect(scopeForNode(invalidReference, 1)).not.toContain("invalid.illegal.sofistik");
-    expect(scopeForNode(invalidReference, 1)).not.toContain("variable.other.sofistik");
+    assert.equal(invalidReference.text, "@???");
+    assert.ok(!scopeForNode(invalidReference, 1).includes("invalid.illegal.sofistik"));
+    assert.ok(!scopeForNode(invalidReference, 1).includes("variable.other.sofistik"));
 
     const numericValues = [
       ...root.descendantsOfType("number"),
       ...root.descendantsOfType("number_list"),
     ];
-    expect(numericValues.map((node) => node.text)).toContain("1,2,3");
+    assert.ok(numericValues.map((node) => node.text).includes("1,2,3"));
     for (const value of numericValues) {
-      expect(scopeForNode(value)).toContain("constant.numeric.sofistik");
+      assert.ok(scopeForNode(value).includes("constant.numeric.sofistik"));
     }
-    expect(root.descendantsOfType("punctuated_value").map((node) => node.text)).toEqual([
-      ":AXIS",
-      "~OR",
-      "\\REF",
-    ]);
+    assert.deepEqual(
+      root.descendantsOfType("punctuated_value").map((node) => node.text),
+      [":AXIS", "~OR", "\\REF"],
+    );
 
     const outerVariable = root
       .descendantsOfType("hash_variable")
       .find((node) => node.text === "#BN(#BN(0))");
-    expect(outerVariable).toBeDefined();
-    expect(outerVariable.childForFieldName("arguments").type).toBe("hash_arguments");
-    expect(
+    assert.notEqual(outerVariable, undefined);
+    assert.equal(outerVariable.childForFieldName("arguments").type, "hash_arguments");
+    assert.deepEqual(
       outerVariable
         .childForFieldName("arguments")
         .descendantsOfType("hash_variable")
         .map((node) => node.text),
-    ).toEqual(["#BN(0)"]);
+      ["#BN(0)"],
+    );
 
     for (const name of root.descendantsOfType("hash_variable_name")) {
-      expect(scopeForNode(name, 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeForNode(name, 1).includes("variable.other.sofistik"));
     }
 
     const formatted = root.descendantsOfType("formatted_value")[0];
-    expect(formatted.text).toBe("#(#Nold,8.1)");
-    expect(formatted.childForFieldName("value").type).toBe("parenthesized_expression");
-    expect(scopeForNode(formatted)).toContain("variable.other.sofistik");
+    assert.equal(formatted.text, "#(#Nold,8.1)");
+    assert.equal(formatted.childForFieldName("value").type, "parenthesized_expression");
+    assert.ok(scopeForNode(formatted).includes("variable.other.sofistik"));
 
     const literalHash = root.descendantsOfType("literal_hash")[0];
-    expect(literalHash.text).toBe("#");
-    expect(scopeForNode(literalHash)).not.toContain("variable.other.sofistik");
-    expect(scopeForNode(literalHash)).not.toContain("invalid.illegal.sofistik");
+    assert.equal(literalHash.text, "#");
+    assert.ok(!scopeForNode(literalHash).includes("variable.other.sofistik"));
+    assert.ok(!scopeForNode(literalHash).includes("invalid.illegal.sofistik"));
   });
 
   it("marks unknown TEMPLATE commands invalid while keeping tolerated syntax in named nodes", async () => {
     await setUp(MODERN_SYNTAX_FIXTURE);
 
     const root = rootNode();
-    expect(root.hasError).toBe(false);
-    expect(root.toString()).not.toContain("(ERROR");
-    expect(root.toString()).not.toContain("(MISSING");
-    expect(root.descendantsOfType("invalid_command").map((node) => node.text)).toEqual([
-      "WHATEVER",
-      "CUSTOM",
-    ]);
-    expect(root.descendantsOfType("variable_keyword").map((node) => node.text)).toEqual(["LET"]);
-    expect(root.descendantsOfType("command_name").map((node) => node.text)).toContain("KOPF");
+    assert.equal(root.hasError, false);
+    assert.ok(!root.toString().includes("(ERROR"));
+    assert.ok(!root.toString().includes("(MISSING"));
+    assert.deepEqual(
+      root.descendantsOfType("invalid_command").map((node) => node.text),
+      ["WHATEVER", "CUSTOM"],
+    );
+    assert.deepEqual(
+      root.descendantsOfType("variable_keyword").map((node) => node.text),
+      ["LET"],
+    );
+    assert.ok(
+      root
+        .descendantsOfType("command_name")
+        .map((node) => node.text)
+        .includes("KOPF"),
+    );
 
     const orphanTypes = [
       "orphan_elseif_record",
@@ -1474,8 +1567,8 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     ];
     for (const type of orphanTypes) {
       const orphan = root.descendantsOfType(type)[0];
-      expect(orphan).toBeDefined();
-      expect(scopeForNode(orphan, 1)).not.toContain("invalid.illegal.sofistik");
+      assert.notEqual(orphan, undefined);
+      assert.ok(!scopeForNode(orphan, 1).includes("invalid.illegal.sofistik"));
     }
 
     for (const type of [
@@ -1485,14 +1578,14 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       "orphan_endloop_record",
     ]) {
       const keyword = root.descendantsOfType(type)[0].childForFieldName("keyword");
-      expect(scopeForNode(keyword, 1)).toContain("keyword.control.sofistik");
+      assert.ok(scopeForNode(keyword, 1).includes("keyword.control.sofistik"));
     }
     for (const type of ["orphan_text_end", "orphan_picture_end"]) {
       const delimiter = root.descendantsOfType(type)[0].childForFieldName("delimiter");
-      expect(scopeForNode(delimiter, 1)).toContain("support.function.sofistik");
+      assert.ok(scopeForNode(delimiter, 1).includes("support.function.sofistik"));
     }
 
-    expect(root.descendantsOfType("apply_statement").length).toBe(0);
+    assert.equal(root.descendantsOfType("apply_statement").length, 0);
   });
 
   it("keeps highlighting and folds scoped when END is missing", async () => {
@@ -1500,20 +1593,20 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     const root = rootNode();
     const programs = root.descendantsOfType("program");
-    expect(root.hasError).toBe(false);
-    expect(root.toString()).not.toContain("(ERROR");
-    expect(root.toString()).not.toContain("(MISSING");
-    expect(programs.length).toBe(2);
-    expect(programs[0].descendantsOfType("unterminated_input_block").length).toBe(1);
+    assert.equal(root.hasError, false);
+    assert.ok(!root.toString().includes("(ERROR"));
+    assert.ok(!root.toString().includes("(MISSING"));
+    assert.equal(programs.length, 2);
+    assert.equal(programs[0].descendantsOfType("unterminated_input_block").length, 1);
 
     for (const program of programs) {
       const module = program.descendantsOfType("module_name")[0];
       const command = program.descendantsOfType("command_name")[0];
-      expect(scopeForNode(module, 1)).toContain("support.class.sofistik");
-      expect(scopeForNode(command, 1)).toContain("keyword.control.sofistik");
+      assert.ok(scopeForNode(module, 1).includes("support.class.sofistik"));
+      assert.ok(scopeForNode(command, 1).includes("keyword.control.sofistik"));
     }
 
-    expect(editor.isFoldableAtBufferRow(0)).toBe(true);
+    assert.equal(editor.isFoldableAtBufferRow(0), true);
     expectFoldAt(0, [0, 1]);
   });
 
@@ -1524,15 +1617,15 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
 
     const root = rootNode();
     const program = root.descendantsOfType("program")[0];
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("program").length).toBe(1);
-    expect(program.descendantsOfType("end_record").length).toBe(3);
-    expect(program.descendantsOfType("loop_block").length).toBe(1);
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("program").length, 1);
+    assert.equal(program.descendantsOfType("end_record").length, 3);
+    assert.equal(program.descendantsOfType("loop_block").length, 1);
     for (const text of ["LOOP#i", "ENDLOOP", "STO#iter50", "LC 5002"]) {
-      expect(scopeFor(text, 1)).toContain("keyword.control.sofistik");
+      assert.ok(scopeFor(text, 1).includes("keyword.control.sofistik"));
     }
     for (const variable of ["#i", "#iter50", "#ASE_ITER"]) {
-      expect(scopeFor(variable, 1)).toContain("variable.other.sofistik");
+      assert.ok(scopeFor(variable, 1).includes("variable.other.sofistik"));
     }
   });
 
@@ -1542,16 +1635,15 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     );
 
     const root = rootNode();
-    expect(root.hasError).toBe(false);
-    expect(root.descendantsOfType("command_name").map((node) => node.text)).toEqual([
-      "TXBB",
-      "TXEN",
-      "PAGE",
-    ]);
-    expect(scopeFor("MASS", 1)).not.toContain("keyword.control.sofistik");
-    expect(scopeFor("#A", 1)).toContain("variable.other.sofistik");
-    expect(scopeFor("$(B)", 2)).toContain("variable.other.sofistik");
-    expect(scopeFor('"$(B)"', 0)).toContain("string.double.sofistik");
+    assert.equal(root.hasError, false);
+    assert.deepEqual(
+      root.descendantsOfType("command_name").map((node) => node.text),
+      ["TXBB", "TXEN", "PAGE"],
+    );
+    assert.ok(!scopeFor("MASS", 1).includes("keyword.control.sofistik"));
+    assert.ok(scopeFor("#A", 1).includes("variable.other.sofistik"));
+    assert.ok(scopeFor("$(B)", 2).includes("variable.other.sofistik"));
+    assert.ok(scopeFor('"$(B)"', 0).includes("string.double.sofistik"));
   });
 
   it("parses, highlights, and folds PICT blocks in a program body and tail", async () => {
@@ -1560,27 +1652,29 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     const root = rootNode();
     const program = root.descendantsOfType("program")[0];
     const pictures = root.descendantsOfType("picture_block");
-    expect(pictures.length).toBe(2);
-    expect(pictures[0].parent.type).toBe("program_body_group");
-    expect(pictures[0].parent.parent.type).toBe("input_block");
-    expect(
+    assert.equal(pictures.length, 2);
+    assert.equal(pictures[0].parent.type, "program_body_group");
+    assert.equal(pictures[0].parent.parent.type, "input_block");
+    assert.equal(
       program
         .childrenForFieldName("tail")
         .some(
           (node) => node.type === "picture_block" && node.startIndex === pictures[1].startIndex,
         ),
-    ).toBe(true);
-    expect(
+      true,
+    );
+    assert.deepEqual(
       pictures.map((picture) => picture.descendantsOfType("command_name").map((node) => node.text)),
-    ).toEqual([["KOPF"], ["HEAD"]]);
+      [["KOPF"], ["HEAD"]],
+    );
 
     for (const picture of pictures) {
       for (const delimiter of picture.descendantsOfType("picture_delimiter")) {
         const scope = scopeForNode(delimiter, 1);
-        expect(scope).toContain("support.function.sofistik");
-        expect(scope).not.toContain("invalid.illegal.sofistik");
+        assert.ok(scope.includes("support.function.sofistik"));
+        assert.ok(!scope.includes("invalid.illegal.sofistik"));
       }
-      expect(editor.isFoldableAtBufferRow(picture.startPosition.row)).toBe(true);
+      assert.equal(editor.isFoldableAtBufferRow(picture.startPosition.row), true);
     }
   });
 
@@ -1589,17 +1683,19 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     const groups = await editor.getGrammarQueryCaptureGroups("tagsQuery");
     const captures = groups.find(({ grammar }) => grammar === editor.getGrammar()).captures;
 
-    expect(
+    assert.deepEqual(
       captures
         .filter((capture) => capture.name.startsWith("definition."))
         .map((capture) => [capture.name, capture.node.type]),
-    ).toEqual([
-      ["definition.module", "program"],
-      ["definition.method", "command"],
-    ]);
-    expect(
+      [
+        ["definition.module", "program"],
+        ["definition.method", "command"],
+      ],
+    );
+    assert.deepEqual(
       captures.filter((capture) => capture.name === "name").map((capture) => capture.node.text),
-    ).toEqual(["AQUA", "CONC"]);
+      ["AQUA", "CONC"],
+    );
   });
 
   it("preserves ordered symbol captures and definition ranges across syntax fixtures", async () => {
@@ -1625,7 +1721,7 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       const groups = await editor.getGrammarQueryCaptureGroups("tagsQuery");
       const captures = groups.find(({ grammar }) => grammar === editor.getGrammar()).captures;
       const describe = ({ name, node }) => [name, node.type, node.startIndex, node.endIndex];
-      expect(captures.map(describe)).toEqual(expected.map(describe));
+      assert.deepEqual(captures.map(describe), expected.map(describe));
     }
   });
 
@@ -1641,12 +1737,12 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     const captures = groups.find(({ grammar }) => grammar === editor.getGrammar()).captures;
     const programs = captures.filter((capture) => capture.name === "definition.module");
     const commands = captures.filter((capture) => capture.name === "definition.method");
-    expect(programs.length).toBe(1);
-    expect(programs[0].node.text).toBe(text + "x");
-    expect(commands.length).toBe(commandCount);
-    expect(commands[0].node.startPosition.row).toBe(1);
-    expect(commands.at(-1).node.startPosition.row).toBe(commandCount);
-    expect(captures.filter((capture) => capture.name === "name").length).toBe(commandCount + 1);
+    assert.equal(programs.length, 1);
+    assert.equal(programs[0].node.text, text + "x");
+    assert.equal(commands.length, commandCount);
+    assert.equal(commands[0].node.startPosition.row, 1);
+    assert.equal(commands.at(-1).node.startPosition.row, commandCount);
+    assert.equal(captures.filter((capture) => capture.name === "name").length, commandCount + 1);
 
     buffer.delete([
       [commandCount + 2, 0],
@@ -1657,10 +1753,12 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     const restoredCaptures = restored.find(
       ({ grammar }) => grammar === editor.getGrammar(),
     ).captures;
-    expect(restoredCaptures.find((capture) => capture.name === "definition.module").node.text).toBe(
+    assert.equal(
+      restoredCaptures.find((capture) => capture.name === "definition.module").node.text,
       text,
     );
-    expect(restoredCaptures.filter((capture) => capture.name === "definition.method").length).toBe(
+    assert.equal(
+      restoredCaptures.filter((capture) => capture.name === "definition.method").length,
       commandCount,
     );
   });
