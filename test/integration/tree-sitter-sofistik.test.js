@@ -694,8 +694,8 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     for (const [value, offset] of [
       ["-157.,", 5],
       ["( 158.", 1],
-      ["1.5E-2*4", 0],
-      ["2.5+3.", 0],
+      ["1.5E-2*4", 6],
+      ["2.5+3.", 3],
       ["-8.1", 1],
       ["163.", 0],
       ["164.", 0],
@@ -1004,7 +1004,7 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     }
   });
 
-  it("highlights variables but not literals in a sequence generator", async () => {
+  it("highlights variables and individual numbers in a sequence generator", async () => {
     await setUp("+PROG CSM\nGRP (24001 24000+#idt 1) ICS1 11 PHIF 0\nEND\n");
 
     await expectNoSyntaxError();
@@ -1012,8 +1012,62 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     assert.ok(scopeFor("#idt", 1).includes("variable.other.sofistik"));
     for (const literal of ["(24001", "24000+#idt", "1)"]) {
       const scope = scopeFor(literal, literal.startsWith("(") ? 1 : 0);
-      assert.ok(!scope.includes("constant.numeric.sofistik"));
+      assert.ok(scope.includes("constant.numeric.sofistik"));
       assert.ok(!scope.includes("entity.name.function.sofistik"));
+    }
+    assert.ok(!scopeFor("+#idt").includes("constant.numeric.sofistik"));
+  });
+
+  it("separates numbers, units and operators throughout nested calculations and generators", async () => {
+    const cases = [
+      ["#x2/2+3.5E-3*4.[mm]-.25[m]", ["2", "3.5E-3", "4.", ".25"], ["[mm]", "[m]"], ["#x2"]],
+      [
+        "(MAX(#a(#i+2),.5[m])+7.[N/mm²]/8)",
+        ["2", ".5", "7.", "8"],
+        ["[m]", "[N/mm²]"],
+        ["#a", "#i"],
+      ],
+      [
+        "(-10[mm] 11+#id2*12[mm] 1.E-2[mm])",
+        ["-10", "11", "12", "1.E-2"],
+        ["[mm]", "[mm]", "[mm]"],
+        ["#id2"],
+      ],
+      [
+        "(#start+1[d] #end-2[d] 0.25[d])",
+        ["1", "2", "0.25"],
+        ["[d]", "[d]", "[d]"],
+        ["#start", "#end"],
+      ],
+      ["#(SQR(#a(#i+2)*1.5E-3), 8.3)", [], [], ["#(SQR(#a(#i+2)*1.5E-3), 8.3)"]],
+      ["#x*-2.5/3", ["-2.5", "3"], [], ["#x"]],
+    ];
+    const prefix = "LET#v ";
+    const rows = cases.map(([text]) => prefix + text);
+    await setUp(["+PROG TEMPLATE", ...rows, "END", ""].join("\n"));
+    await expectNoSyntaxError();
+
+    for (const [index, [text, numbers, units, variables]] of cases.entries()) {
+      // Compare whole colored spans to catch a sign, bracket or operator leaking into a value.
+      const spans = (scope) => {
+        const result = [];
+        let current = "";
+        for (let offset = 0; offset < text.length; offset++) {
+          const scopes = editor
+            .scopeDescriptorForBufferPosition([index + 1, prefix.length + offset])
+            .getScopesArray();
+          if (scopes.includes(scope)) current += text[offset];
+          else if (current) {
+            result.push(current);
+            current = "";
+          }
+        }
+        if (current) result.push(current);
+        return result;
+      };
+      assert.deepEqual(spans("constant.numeric.sofistik"), numbers, text);
+      assert.deepEqual(spans("constant.other.sofistik"), units, text);
+      assert.deepEqual(spans("variable.other.sofistik"), variables, text);
     }
   });
 
@@ -1320,7 +1374,7 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
     assert.ok(scopeFor("end\n\n+prog sofiload", 1).includes("keyword.control.sofistik"));
     assert.ok(scopeFor("#q_bk", 1).includes("variable.other.sofistik"));
     assert.ok(scopeFor("[N/m]", 1).includes("constant.other.sofistik"));
-    assert.ok(!scopeFor("(80 89 1)", 1).includes("constant.numeric.sofistik"));
+    assert.ok(scopeFor("(80 89 1)", 1).includes("constant.numeric.sofistik"));
     assert.ok(!scopeFor("(80 89 1)", 1).includes("entity.name.function.sofistik"));
     assert.ok(scopeFor("lc #lc0", 1).includes("keyword.control.sofistik"));
     assert.ok(scopeFor("copy #lc0", 1).includes("keyword.control.sofistik"));
@@ -1354,6 +1408,7 @@ describe("SOFiSTiK Tree-sitter grammar", () => {
       );
     }
 
+    assert.ok(scopeFor("#L_n-1", 5).includes("constant.numeric.sofistik"));
     for (const literal of ["(", ")", "+", "-", "*", "/", "1"]) {
       const position = editor
         .getBuffer()

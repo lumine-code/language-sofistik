@@ -38,26 +38,28 @@
 (number_list) @constant.numeric.sofistik
 (unit) @constant.other.sofistik
 
-; The lexer can classify the sign in an exponent as an arithmetic operator.
+; A formatted substitution belongs entirely to the variable, even when it
+; contains arithmetic or a numeric format specification.
+((expression_number) @constant.numeric.sofistik
+  (#is-not? test.descendantOfType formatted_value))
+((expression_unit) @constant.other.sofistik
+  (#is-not? test.descendantOfType formatted_value))
+
+; A leading sign belongs to the first operand, unlike a binary + or -.
+([
+  (parenthesized_expression . (parenthesized_content) @constant.numeric.sofistik)
+  (hash_arguments . (hash_argument_content) @constant.numeric.sofistik)
+  (generator_part . (generator_literal) @constant.numeric.sofistik)
+]
+  (#is-not? test.descendantOfType formatted_value)
+  (#match? @constant.numeric.sofistik "^\\s*[+-](?:\\d|\\.\\d)")
+  (#set! adjust.startAndEndAroundFirstMatchOf "[+-]"))
+
+; After an assignment or another operator the sign is unary, as in X=-2.
 ((operator_expression) @constant.numeric.sofistik
-  (#match? @constant.numeric.sofistik "^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)[Ee][+-]\\d+$"))
-
-; A signed value immediately before a comma and whitespace can be a bare token.
-((bare_value) @constant.numeric.sofistik
-  (#match? @constant.numeric.sofistik "^(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?,)+$")
-  (#set! adjust.offsetEnd -1))
-
-; A single parenthesized quantity stays in one content node. Keep the
-; parentheses, format specifications and compound expressions unstyled.
-((parenthesized_expression . (parenthesized_content) @constant.numeric.sofistik .)
-  (#is-not? test.descendantOfType formatted_value)
-  (#match? @constant.numeric.sofistik "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?(?:\\[[^\\]]+\\])?\\s*$")
-  (#set! adjust.startAndEndAroundFirstMatchOf "[^\\s\\[]+"))
-
-((parenthesized_expression . (parenthesized_content) @constant.other.sofistik .)
-  (#is-not? test.descendantOfType formatted_value)
-  (#match? @constant.other.sofistik "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?\\[[^\\]]+\\]\\s*$")
-  (#set! adjust.startAndEndAroundFirstMatchOf "\\[[^\\]]+\\]"))
+  (#match? @constant.numeric.sofistik "^[+-]$")
+  (#is? test.typeAt "previousNamedSibling expression operator_expression generic_expression")
+  (#is? test.matchAt "nextNamedSibling ^[.0-9]"))
 
 [(single_quoted_string)
  (single_doubled_quoted_string)
