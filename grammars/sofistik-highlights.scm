@@ -43,7 +43,7 @@
 ([(bare_value) (parenthesized_content) (hash_argument_content)] @support.function.math.sofistik
   . [(parenthesized_expression) (sequence_generator)]
   (#is-not? test.descendantOfType formatted_value)
-  (#set! adjust.startAndEndAroundFirstMatchOf "(?<![A-Za-z0-9_])(?i:ABS|ACOS|ASIN|ATAN|ATAN2|ATN|COS|COSH|COT|DIV|EXP|INT|KWH|KWL|LGT|LIT|LN|LOG|LOG10|MAX|MIN|MOD|ROUND|SIGN|SIN|SINH|SQR|SQRT|TAN|TANH|TRUNC)$"))
+  (#set! adjust.startBeforeFirstMatchOf "(?<![A-Za-z0-9_])(?i:ABS|ACOS|ASIN|ATAN|ATAN2|ATN|COS|COSH|COT|DIV|EXP|INT|KWH|KWL|LGT|LIT|LN|LOG|LOG10|MAX|MIN|MOD|ROUND|SIGN|SIN|SINH|SQR|SQRT|TAN|TANH|TRUNC)$"))
 
 ; In a macro such as TAN($(angle)), the preprocessor keeps the opening
 ; parenthesis on the literal immediately before the substitution.
