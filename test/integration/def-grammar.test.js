@@ -129,6 +129,7 @@ describe("SOFiSTiK DEF grammar", () => {
     const { path: packagePath } = lumine.packages.getAvailablePackage("snippets");
     const { mainModule: snippets } = await lumine.packages.activatePackage(packagePath);
     await snippets.waitForSnippetsLoaded();
+    const service = snippets.provideSnippets();
     await setUp("");
 
     for (const scope of [
@@ -138,7 +139,7 @@ describe("SOFiSTiK DEF grammar", () => {
     ]) {
       editor.setGrammar(lumine.grammars.grammarForScopeName(scope));
       await editor.whenGrammarSettled();
-      const prog = snippets.getSnippets(editor).prog;
+      const { prog } = service.snippetsForScopes(editor.getLastCursor().getScopeDescriptor());
       if (scope === "source.sofistik.def") {
         assert.equal(prog, undefined, scope);
       } else {
